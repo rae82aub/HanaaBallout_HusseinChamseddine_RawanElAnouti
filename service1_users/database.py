@@ -1,9 +1,15 @@
+import os
 import sqlite3
 from pathlib import Path
 from getpass import getpass
 from werkzeug.security import generate_password_hash
 
-DB_PATH = Path(__file__).resolve().parent / "database.db"
+DB_PATH = Path(
+    os.getenv(
+        "USERS_DB_PATH",
+        str(Path(__file__).resolve().parent / "database.db")
+    )
+)
 
 
 def get_connection():
