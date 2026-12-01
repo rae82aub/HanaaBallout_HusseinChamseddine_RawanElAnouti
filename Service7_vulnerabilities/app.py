@@ -27,8 +27,16 @@ jwt = JWTManager(app)
 
 init_db()
 
-USERS_DB = PROJECT_DIR / "service1_users" / "database.db"
-ASSETS_API = "http://127.0.0.1:5001/Hanaa-Ballout/assets"
+USERS_DB = Path(
+    os.getenv(
+        "USERS_DB_PATH",
+        str(PROJECT_DIR / "service1_users" / "database.db")
+    )
+)
+ASSETS_API = os.getenv(
+    "ASSETS_API",
+    "http://127.0.0.1:5001/Hanaa-Ballout/assets"
+)
 
 
 def get_users_connection():
@@ -587,5 +595,5 @@ def delete_vulnerability(vulnerability_id):
     }), 200
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5002)
+    app.run(host="0.0.0.0", port=5002, debug=False)
 

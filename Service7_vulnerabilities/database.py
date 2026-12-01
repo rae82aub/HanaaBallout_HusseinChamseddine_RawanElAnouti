@@ -1,7 +1,10 @@
 import sqlite3
 import os
 
-DATABASE = os.path.join(os.path.dirname(__file__), "database.db")
+DATABASE = os.getenv(
+    "VULNERABILITIES_DB_PATH",
+    os.path.join(os.path.dirname(__file__), "database.db")
+)
 
 
 def get_db_connection():
