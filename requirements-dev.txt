@@ -1,0 +1,2 @@
+pybuilder==0.13.25
+pytest==9.2.0

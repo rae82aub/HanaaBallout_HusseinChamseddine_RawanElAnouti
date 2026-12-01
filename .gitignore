@@ -5,3 +5,4 @@ __pycache__/
 *.db
 target/
 .pybuilder/
+.pytest_cache/
