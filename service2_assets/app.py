@@ -15,7 +15,12 @@ jwt = JWTManager(app)
 
 init_db()
 
-USERS_DB = Path(__file__).resolve().parent.parent / "service1_users" / "database.db"
+USERS_DB = Path(
+    os.getenv(
+        "USERS_DB_PATH",
+        str(Path(__file__).resolve().parent.parent / "service1_users" / "database.db")
+    )
+)
 
 
 def get_users_connection():
@@ -600,4 +605,4 @@ def search_assets():
     }), 200
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5001)
+    app.run(host="0.0.0.0", port=5001, debug=False)
