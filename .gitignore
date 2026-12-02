@@ -6,3 +6,6 @@ __pycache__/
 target/
 .pybuilder/
 .pytest_cache/
+.coverage
+baseline_profiling.txt
+after_profiling.txt
