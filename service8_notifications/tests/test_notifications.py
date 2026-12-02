@@ -273,3 +273,71 @@ def test_employee_cannot_delete_notification(
         headers=employee_headers
     )
     assert response.status_code == 403
+
+def test_pagination_success(
+    client, admin_headers, valid_notification
+):
+    for i in range(5):
+        notification = valid_notification.copy()
+        notification["title"] = f"Security Alert {i}"
+
+        response = client.post(
+            f"{PREFIX}/notifications",
+            json=notification,
+            headers=admin_headers
+        )
+        assert response.status_code == 201
+
+    response = client.get(
+        f"{PREFIX}/notifications/user/2?page=1&limit=2",
+        headers=admin_headers
+    )
+
+    assert response.status_code == 200
+    data = response.get_json()
+
+    assert len(data["notifications"]) == 2
+    assert data["count"] == 2
+    assert data["pagination"]["total"] == 5
+    assert data["pagination"]["total_pages"] == 3
+
+
+def test_pagination_second_page(
+    client, admin_headers, valid_notification
+):
+    for i in range(3):
+        notification = valid_notification.copy()
+        notification["title"] = f"Notification {i}"
+
+        response = client.post(
+            f"{PREFIX}/notifications",
+            json=notification,
+            headers=admin_headers
+        )
+        assert response.status_code == 201
+
+    response = client.get(
+        f"{PREFIX}/notifications/user/2?page=2&limit=2",
+        headers=admin_headers
+    )
+
+    assert response.status_code == 200
+    assert len(response.get_json()["notifications"]) == 1
+
+
+def test_pagination_invalid_page(client, admin_headers):
+    response = client.get(
+        f"{PREFIX}/notifications/user/2?page=0&limit=10",
+        headers=admin_headers
+    )
+
+    assert response.status_code == 400
+
+
+def test_pagination_invalid_limit(client, admin_headers):
+    response = client.get(
+        f"{PREFIX}/notifications/user/2?page=1&limit=200",
+        headers=admin_headers
+    )
+
+    assert response.status_code == 400

@@ -167,6 +167,7 @@ def create_notification():
     }, 201)
 
 
+
 @app.route(f"{PREFIX}/notifications/user/<int:user_id>", methods=["GET"])
 @jwt_required()
 def get_user_notifications(user_id):
@@ -175,27 +176,86 @@ def get_user_notifications(user_id):
         return err
 
     if not can_view_user_notifications(current_user, user_id):
-        return error("User does not have permission to perform this operation", 403)
+        return error(
+            "User does not have permission to perform this operation", 403
+        )
 
     if current_user["role"] in ["Security Administrator", "Auditor"]:
         if not user_exists(user_id):
             return error("User not found", 404)
 
+    page_param = request.args.get("page")
+    limit_param = request.args.get("limit")
+
     connection = get_connection()
+
+    # Preserve Sprint 1 behavior without pagination parameters.
+    if page_param is None and limit_param is None:
+        notifications = connection.execute(
+            """
+            SELECT * FROM notifications
+            WHERE user_id = ?
+            ORDER BY creation_date DESC
+            """,
+            (user_id,)
+        ).fetchall()
+
+        connection.close()
+
+        return ok({
+            "user_id": user_id,
+            "count": len(notifications),
+            "notifications": [
+                notification_to_dict(item) for item in notifications
+            ]
+        })
+
+    # Sprint 2: Optional pagination.
+    try:
+        page = int(page_param) if page_param is not None else 1
+        limit = int(limit_param) if limit_param is not None else 50
+    except (ValueError, TypeError):
+        connection.close()
+        return error("page and limit must be valid integers", 400)
+
+    if page < 1 or limit < 1 or limit > 100:
+        connection.close()
+        return error(
+            "page must be positive and limit must be between 1 and 100",
+            400
+        )
+
+    offset = (page - 1) * limit
+
+    total = connection.execute(
+        "SELECT COUNT(*) FROM notifications WHERE user_id = ?",
+        (user_id,)
+    ).fetchone()[0]
+
     notifications = connection.execute(
         """
         SELECT * FROM notifications
         WHERE user_id = ?
-        ORDER BY creation_date DESC
+        ORDER BY creation_date DESC, notification_id DESC
+        LIMIT ? OFFSET ?
         """,
-        (user_id,)
+        (user_id, limit, offset)
     ).fetchall()
+
     connection.close()
 
     return ok({
         "user_id": user_id,
         "count": len(notifications),
-        "notifications": [notification_to_dict(item) for item in notifications]
+        "notifications": [
+            notification_to_dict(item) for item in notifications
+        ],
+        "pagination": {
+            "page": page,
+            "limit": limit,
+            "total": total,
+            "total_pages": (total + limit - 1) // limit
+        }
     })
 
 
