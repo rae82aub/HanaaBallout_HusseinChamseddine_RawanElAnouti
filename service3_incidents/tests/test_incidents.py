@@ -271,3 +271,60 @@ def test_analyst_add_note_success(
 
     assert response.status_code == 201
     assert response.get_json()["message"] == "Investigation note added successfully"
+
+def test_pagination_success(client, admin_headers, valid_incident):
+    for i in range(5):
+        incident = valid_incident.copy()
+        incident["title"] = f"Test Incident {i}"
+        response = client.post(
+            "/Rawan-El-Anouti/incidents",
+            json=incident,
+            headers=admin_headers
+        )
+        assert response.status_code == 201
+
+    response = client.get(
+        "/Rawan-El-Anouti/incidents?page=1&limit=2",
+        headers=admin_headers
+    )
+
+    assert response.status_code == 200
+    data = response.get_json()
+    assert len(data["incidents"]) == 2
+    assert data["pagination"]["total"] == 5
+    assert data["pagination"]["total_pages"] == 3
+
+
+def test_pagination_second_page(client, admin_headers, valid_incident):
+    for i in range(3):
+        incident = valid_incident.copy()
+        incident["title"] = f"Incident {i}"
+        client.post(
+            "/Rawan-El-Anouti/incidents",
+            json=incident,
+            headers=admin_headers
+        )
+
+    response = client.get(
+        "/Rawan-El-Anouti/incidents?page=2&limit=2",
+        headers=admin_headers
+    )
+
+    assert response.status_code == 200
+    assert len(response.get_json()["incidents"]) == 1
+
+
+def test_pagination_invalid_page(client, admin_headers):
+    response = client.get(
+        "/Rawan-El-Anouti/incidents?page=0&limit=10",
+        headers=admin_headers
+    )
+    assert response.status_code == 400
+
+
+def test_pagination_invalid_limit(client, admin_headers):
+    response = client.get(
+        "/Rawan-El-Anouti/incidents?page=1&limit=200",
+        headers=admin_headers
+    )
+    assert response.status_code == 400

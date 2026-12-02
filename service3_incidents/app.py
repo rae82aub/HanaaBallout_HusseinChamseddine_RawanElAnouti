@@ -246,46 +246,68 @@ def get_all_incidents():
     if current_user["role"] not in ["Security Administrator", "Auditor"]:
         return error("User does not have permission to perform this operation", 403)
 
+    page_param = request.args.get("page")
+    limit_param = request.args.get("limit")
+
     connection = get_connection()
+
+    # Preserve Sprint 1 behavior when pagination is not requested.
+    if page_param is None and limit_param is None:
+        incidents = connection.execute(
+            """
+            SELECT * FROM incidents
+            ORDER BY creation_date DESC, incident_id DESC
+            """
+        ).fetchall()
+
+        connection.close()
+
+        return ok({
+            "incidents": [incident_to_dict(i) for i in incidents]
+        })
+
+    # Sprint 2: Optional pagination.
+    try:
+        page = int(page_param) if page_param is not None else 1
+        limit = int(limit_param) if limit_param is not None else 50
+    except (ValueError, TypeError):
+        connection.close()
+        return error("page and limit must be valid integers", 400)
+
+    if page < 1 or limit < 1 or limit > 100:
+        connection.close()
+        return error(
+            "page must be positive and limit must be between 1 and 100",
+            400
+        )
+
+    offset = (page - 1) * limit
+
+    total = connection.execute(
+        "SELECT COUNT(*) FROM incidents"
+    ).fetchone()[0]
+
     incidents = connection.execute(
         """
         SELECT * FROM incidents
-        ORDER BY creation_date DESC
-        """
+        ORDER BY creation_date DESC, incident_id DESC
+        LIMIT ? OFFSET ?
+        """,
+        (limit, offset)
     ).fetchall()
+
     connection.close()
 
     return ok({
-        "incidents": [incident_to_dict(incident) for incident in incidents]
+        "incidents": [incident_to_dict(i) for i in incidents],
+        "pagination": {
+            "page": page,
+            "limit": limit,
+            "total": total,
+            "total_pages": (total + limit - 1) // limit
+        }
     })
 
-
-@app.route(f"{PREFIX}/incidents/<int:incident_id>", methods=["GET"])
-@jwt_required()
-def get_incident(incident_id):
-    current_user, err = get_active_user()
-    if err:
-        return err
-
-    connection = get_connection()
-    incident = connection.execute(
-        "SELECT * FROM incidents WHERE incident_id = ?",
-        (incident_id,)
-    ).fetchone()
-
-    if not incident:
-        connection.close()
-        return error("Incident not found", 404)
-
-    if current_user["role"] == "Regular Employee":
-        if incident["reporter_id"] != current_user["user_id"]:
-            connection.close()
-            return error("User does not have permission to perform this operation", 403)
-
-    notes = get_notes_for_incident(connection, incident_id)
-    connection.close()
-
-    return ok({"incident": incident_to_dict(incident, notes)})
 
 
 @app.route(f"{PREFIX}/incidents/<int:incident_id>/assign", methods=["PUT"])
