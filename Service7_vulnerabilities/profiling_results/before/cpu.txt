@@ -1,0 +1,68 @@
+         112353 function calls (111612 primitive calls) in 0.242 seconds
+
+   Ordered by: cumulative time
+   List reduced from 651 to 25 due to restriction <25>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+       30    0.000    0.000    0.238    0.008 runner.py:173(pytest_runtest_call)
+       30    0.000    0.000    0.236    0.008 python.py:1796(runtest)
+       30    0.000    0.000    0.235    0.008 _caller.py:181(__call__)
+       30    0.000    0.000    0.235    0.008 _manager.py:174(_hookexec)
+       30    0.000    0.000    0.235    0.008 _execution.py:89(_multicall)
+       30    0.001    0.000    0.234    0.008 python.py:180(pytest_pyfunc_call)
+       33    0.001    0.000    0.215    0.007 testing.py:204(open)
+       33    0.000    0.000    0.197    0.006 test.py:1062(open)
+       33    0.000    0.000    0.196    0.006 test.py:984(run_wsgi_app)
+       33    0.000    0.000    0.188    0.006 test.py:1230(run_wsgi_app)
+       33    0.000    0.000    0.186    0.006 app.py:1529(__call__)
+       33    0.000    0.000    0.186    0.006 app.py:1479(wsgi_app)
+       33    0.000    0.000    0.173    0.005 app.py:904(full_dispatch_request)
+       33    0.000    0.000    0.171    0.005 app.py:879(dispatch_request)
+       32    0.000    0.000    0.170    0.005 view_decorators.py:165(decorator)
+       31    0.001    0.000    0.139    0.004 app.py:55(wrapper)
+       15    0.000    0.000    0.111    0.007 test.py:1168(post)
+       48    0.073    0.002    0.075    0.002 {built-in method _sqlite3.connect}
+        8    0.000    0.000    0.059    0.007 test.py:1173(put)
+       31    0.000    0.000    0.048    0.002 app.py:42(get_users_connection)
+        8    0.000    0.000    0.034    0.004 app.py:297(update_vulnerability)
+        8    0.000    0.000    0.034    0.004 test.py:1163(get)
+        1    0.000    0.000    0.033    0.033 test_vulnerabilities.py:310(test_complete_lifecycle)
+       32    0.000    0.000    0.031    0.001 view_decorators.py:45(verify_jwt_in_request)
+       32    0.000    0.000    0.030    0.001 view_decorators.py:298(_decode_jwt_from_request)
+
+
+         112353 function calls (111612 primitive calls) in 0.242 seconds
+
+   Ordered by: cumulative time
+   List reduced from 651 to 27 due to restriction <'app\\.py|database\\.py'>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+       33    0.000    0.000    0.186    0.006 app.py:1529(__call__)
+       33    0.000    0.000    0.186    0.006 app.py:1479(wsgi_app)
+       33    0.000    0.000    0.173    0.005 app.py:904(full_dispatch_request)
+       33    0.000    0.000    0.171    0.005 app.py:879(dispatch_request)
+       31    0.001    0.000    0.139    0.004 app.py:55(wrapper)
+       31    0.000    0.000    0.048    0.002 app.py:42(get_users_connection)
+        8    0.000    0.000    0.034    0.004 app.py:297(update_vulnerability)
+       12    0.001    0.000    0.027    0.002 app.py:95(add_vulnerability)
+       17    0.000    0.000    0.027    0.002 database.py:10(get_db_connection)
+        1    0.000    0.000    0.006    0.006 app.py:565(delete_vulnerability)
+        3    0.000    0.000    0.005    0.002 app.py:268(get_vulnerability)
+       33    0.000    0.000    0.005    0.000 app.py:1407(request_context)
+       97    0.000    0.000    0.004    0.000 app.py:425(create_url_adapter)
+        3    0.000    0.000    0.002    0.001 app.py:464(search_vulnerabilities)
+       33    0.000    0.000    0.001    0.000 app.py:922(finalize_request)
+        1    0.000    0.000    0.001    0.001 app.py:240(get_all_vulnerabilities)
+       65    0.000    0.000    0.001    0.000 app.py:966(ensure_sync)
+       33    0.000    0.000    0.001    0.000 app.py:1298(process_response)
+       47    0.000    0.000    0.001    0.000 app.py:1326(do_teardown_request)
+       33    0.000    0.000    0.000    0.000 app.py:1129(make_response)
+       33    0.000    0.000    0.000    0.000 app.py:1271(preprocess_request)
+       64    0.000    0.000    0.000    0.000 app.py:1386(app_context)
+       78    0.000    0.000    0.000    0.000 app.py:1360(do_teardown_appcontext)
+        1    0.000    0.000    0.000    0.000 app.py:779(handle_user_exception)
+        1    0.000    0.000    0.000    0.000 app.py:86(home)
+       33    0.000    0.000    0.000    0.000 app.py:549(debug)
+        1    0.000    0.000    0.000    0.000 app.py:823(_find_error_handler)
+
+

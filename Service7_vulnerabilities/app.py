@@ -210,6 +210,7 @@ def add_vulnerability():
             discovery_source
         )
         VALUES (?, ?, ?, ?, ?, ?, ?)
+        RETURNING *
     """, (
         data["title"].strip(),
         data["description"].strip(),
@@ -220,14 +221,8 @@ def add_vulnerability():
         data["discovery_source"].strip()
     ))
 
+    vulnerability = cursor.fetchone()
     conn.commit()
-
-    vulnerability_id = cursor.lastrowid
-
-    vulnerability = conn.execute("""
-        SELECT * FROM vulnerabilities
-        WHERE vulnerability_id = ?
-    """, (vulnerability_id,)).fetchone()
 
     conn.close()
 
