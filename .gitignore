@@ -9,3 +9,4 @@ target/
 .coverage
 baseline_profiling.txt
 after_profiling.txt
+htmlcov/
