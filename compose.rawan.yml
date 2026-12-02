@@ -1,0 +1,32 @@
+services:
+  incidents:
+    build:
+      context: .
+      dockerfile: service3_incidents/Dockerfile
+    image: sprint2-service3:1.0
+    container_name: sprint2-rawan-incidents
+
+    ports:
+      - "5003:5003"
+
+    env_file:
+      - .env
+
+    environment:
+      NOTIFICATION_SERVICE_URL: http://host.docker.internal:5008
+      USERS_DB_PATH: /app/service1_users/database.db
+      AUDIT_DB_PATH: /app/service5_logs/database.db
+
+    volumes:
+      - ${HOME}/Desktop/sprint2-docker-data/service1_users:/app/service1_users
+      - ${HOME}/Desktop/sprint2-docker-data/service3_incidents/database.db:/app/service3_incidents/database.db
+      - ${HOME}/Desktop/sprint2-docker-data/service5_logs:/app/service5_logs
+
+    networks:
+      - security-network
+
+    restart: unless-stopped
+
+networks:
+  security-network:
+    driver: bridge
