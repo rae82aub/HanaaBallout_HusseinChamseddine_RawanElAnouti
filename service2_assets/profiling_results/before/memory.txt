@@ -1,0 +1,351 @@
+Filename: C:\Users\HP\Desktop\SecurityProject-Hanaa Ballout\service2_assets\app.py
+
+Line #    Mem usage    Increment  Occurrences   Line Contents
+=============================================================
+    41     58.1 MiB     57.3 MiB          11   @app.route("/Hanaa-Ballout/assets", methods=["POST"])
+    42                                         @jwt_required()
+    43                                         def add_asset():
+    44                                             """create an asset for an active Security Administrator.
+    45                                             Validate asset details, IP address, and the existence of its owner."""
+    46                                         
+    47                                         
+    48     58.1 MiB      0.0 MiB          11       current_user_id = get_jwt_identity()
+    49                                         
+    50     58.2 MiB    633.6 MiB          11       users_conn = get_users_connection()
+    51                                         
+    52     58.3 MiB      0.4 MiB          33       current_user = users_conn.execute("""
+    53                                                 SELECT user_id, role, account_status
+    54                                                 FROM users
+    55                                                 WHERE user_id = ?
+    56     58.3 MiB      0.0 MiB          22       """, (current_user_id,)).fetchone()
+    57                                         
+    58     58.3 MiB      0.0 MiB          11       if not current_user or current_user["account_status"] != "Active":
+    59     58.3 MiB      0.0 MiB           1           users_conn.close()
+    60     58.3 MiB      0.0 MiB           3           return jsonify({
+    61     58.3 MiB      0.0 MiB           1               "message": "Account not active or not found"
+    62     58.3 MiB      0.0 MiB           1           }), 403
+    63                                         
+    64     58.1 MiB      0.0 MiB          10       if current_user["role"] != "Security Administrator":
+    65     58.1 MiB      0.0 MiB           1           users_conn.close()
+    66     58.1 MiB      0.0 MiB           3           return jsonify({
+    67     58.1 MiB      0.0 MiB           1               "message": "Permission denied"
+    68     58.1 MiB      0.0 MiB           1           }), 403
+    69                                         
+    70     57.9 MiB      0.0 MiB           9       data = request.get_json(silent=True)
+    71                                         
+    72     57.9 MiB      0.0 MiB           9       if not isinstance(data, dict):
+    73                                                 users_conn.close()
+    74                                                 return jsonify({
+    75                                                     "message": "A JSON object is required"
+    76                                                 }), 400
+    77                                         
+    78     57.9 MiB      0.0 MiB           9       required_fields = [
+    79                                                 "asset_name",
+    80                                                 "asset_type",
+    81                                                 "ip_address",
+    82                                                 "department",
+    83                                                 "owner_id",
+    84                                                 "criticality_level"
+    85                                             ]
+    86                                         
+    87     57.9 MiB      0.0 MiB          57       for field in required_fields:
+    88     57.9 MiB      0.0 MiB          49           value = data.get(field)
+    89                                         
+    90     57.9 MiB      0.0 MiB          49           if value is None or (
+    91     57.9 MiB      0.0 MiB          48               isinstance(value, str) and not value.strip()
+    92                                                 ):
+    93     57.4 MiB      0.0 MiB           1               users_conn.close()
+    94     57.4 MiB      0.0 MiB           3               return jsonify({
+    95     57.4 MiB      0.0 MiB           1                   "message": f"{field} is required"
+    96     57.4 MiB      0.0 MiB           1               }), 400
+    97                                         
+    98     57.9 MiB      0.0 MiB           8       valid_types = [
+    99                                                 "Server",
+   100                                                 "Workstation",
+   101                                                 "Database",
+   102                                                 "Application",
+   103                                                 "Network Device",
+   104                                                 "Cloud Resource"
+   105                                             ]
+   106                                         
+   107     57.9 MiB      0.0 MiB           8       if not isinstance(data["asset_type"], str) or data["asset_type"] not in valid_types:
+   108     57.5 MiB      0.0 MiB           1           users_conn.close()
+   109     57.5 MiB      0.0 MiB           3           return jsonify({
+   110     57.5 MiB      0.0 MiB           1               "message": "Invalid asset type"
+   111     57.5 MiB      0.0 MiB           1           }), 400
+   112                                         
+   113     57.9 MiB      0.0 MiB           7       try:
+   114     57.9 MiB      0.0 MiB           7           ipaddress.ip_address(data["ip_address"])
+   115     57.5 MiB      0.0 MiB           1       except (ValueError, TypeError):
+   116     57.5 MiB      0.0 MiB           1           users_conn.close()
+   117     57.5 MiB      0.0 MiB           3           return jsonify({
+   118     57.5 MiB      0.0 MiB           1               "message": "Invalid IP address format"
+   119     57.5 MiB      0.0 MiB           1           }), 400
+   120                                         
+   121     57.9 MiB      0.0 MiB           6       valid_levels = ["Low", "Medium", "High", "Critical"]
+   122                                         
+   123     57.9 MiB      0.0 MiB           6       if not isinstance(data["criticality_level"], str) or data["criticality_level"] not in valid_levels:
+   124     57.5 MiB      0.0 MiB           1           users_conn.close()
+   125     57.5 MiB      0.0 MiB           3           return jsonify({
+   126     57.5 MiB      0.0 MiB           1               "message": "Invalid criticality level"
+   127     57.5 MiB      0.0 MiB           1           }), 400
+   128                                         
+   129     57.9 MiB      0.0 MiB           5       status = data.get("status", "Active")
+   130                                         
+   131     57.9 MiB      0.0 MiB           5       valid_statuses = [
+   132                                                 "Active",
+   133                                                 "Inactive",
+   134                                                 "Under Maintenance"
+   135                                             ]
+   136                                         
+   137     57.9 MiB      0.0 MiB           5       if not isinstance(status, str) or status not in valid_statuses:
+   138     57.5 MiB      0.0 MiB           1           users_conn.close()
+   139     57.5 MiB      0.0 MiB           3           return jsonify({
+   140     57.5 MiB      0.0 MiB           1               "message": "Invalid asset status"
+   141     57.5 MiB      0.0 MiB           1           }), 400
+   142                                         
+   143     57.9 MiB      0.0 MiB          12       for field in ["asset_name", "department"]:
+   144     57.9 MiB      0.0 MiB           8           if not isinstance(data[field], str) or not data[field].strip():
+   145                                                     users_conn.close()
+   146                                                     return jsonify({
+   147                                                         "message": f"Invalid {field}"
+   148                                                     }), 400
+   149                                         
+   150     57.9 MiB      0.0 MiB          12       for field in ["operating_system", "location"]:
+   151     57.9 MiB      0.0 MiB           8           if data.get(field) is not None and not isinstance(data[field], str):
+   152                                                     users_conn.close()
+   153                                                     return jsonify({
+   154                                                         "message": f"Invalid {field}"
+   155                                                     }), 400
+   156                                         
+   157                                         
+   158     57.9 MiB      0.0 MiB           4       owner_id = data["owner_id"]
+   159                                         
+   160     57.9 MiB      0.0 MiB           4       if type(owner_id) is not int or owner_id <= 0:
+   161     57.6 MiB      0.0 MiB           1           users_conn.close()
+   162     57.6 MiB      0.0 MiB           3           return jsonify({
+   163     57.6 MiB      0.0 MiB           1               "message": "owner_id must be a positive integer"
+   164     57.6 MiB      0.0 MiB           1           }), 400
+   165                                         
+   166     57.9 MiB      0.0 MiB           9       owner = users_conn.execute("""
+   167                                                 SELECT user_id
+   168                                                 FROM users
+   169                                                 WHERE user_id = ?
+   170     57.9 MiB      0.0 MiB           6       """, (owner_id,)).fetchone()
+   171                                         
+   172     57.9 MiB      0.0 MiB           3       users_conn.close()
+   173                                         
+   174     57.9 MiB      0.0 MiB           3       if not owner:
+   175     57.9 MiB      0.0 MiB           3           return jsonify({
+   176     57.9 MiB      0.0 MiB           1               "message": "Asset owner does not exist"
+   177     57.9 MiB      0.0 MiB           1           }), 404
+   178                                         
+   179     57.7 MiB    114.9 MiB           2       conn = get_db_connection()
+   180                                         
+   181     57.9 MiB      0.4 MiB           4       cursor = conn.execute("""
+   182                                                 INSERT INTO assets (
+   183                                                     asset_name,
+   184                                                     asset_type,
+   185                                                     ip_address,
+   186                                                     operating_system,
+   187                                                     owner_id,
+   188                                                     department,
+   189                                                     location,
+   190                                                     criticality_level,
+   191                                                     status
+   192                                                 )
+   193                                                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+   194     57.7 MiB      0.0 MiB           2       """, (
+   195     57.7 MiB      0.0 MiB           2           data["asset_name"].strip(),
+   196     57.7 MiB      0.0 MiB           2           data["asset_type"],
+   197     57.7 MiB      0.0 MiB           2           data["ip_address"],
+   198     57.7 MiB      0.0 MiB           2           data.get("operating_system"),
+   199     57.7 MiB      0.0 MiB           2           owner_id,
+   200     57.7 MiB      0.0 MiB           2           data["department"].strip(),
+   201     57.7 MiB      0.0 MiB           2           data.get("location"),
+   202     57.7 MiB      0.0 MiB           2           data["criticality_level"],
+   203     57.7 MiB      0.0 MiB           2           status
+   204                                             ))
+   205                                         
+   206     57.9 MiB      0.0 MiB           2       conn.commit()
+   207     57.9 MiB      0.0 MiB           2       asset_id = cursor.lastrowid
+   208     57.9 MiB      0.0 MiB           2       conn.close()
+   209                                         
+   210     57.9 MiB      0.0 MiB           6       return jsonify({
+   211     57.9 MiB      0.0 MiB           2           "message": "Asset created successfully",
+   212     57.9 MiB      0.0 MiB           2           "asset_id": asset_id
+   213     57.9 MiB      0.0 MiB           2       }), 201
+
+
+Filename: C:\Users\HP\Desktop\SecurityProject-Hanaa Ballout\service2_assets\app.py
+
+Line #    Mem usage    Increment  Occurrences   Line Contents
+=============================================================
+   419     59.6 MiB     59.6 MiB           1   @app.route("/Hanaa-Ballout/assets", methods=["GET"])
+   420                                         @jwt_required()
+   421                                         def get_all_assets():
+   422                                             """List all assets for active Security Administrators and Auditors."""
+   423                                         
+   424     59.6 MiB      0.0 MiB           1       current_user_id = get_jwt_identity()
+   425                                         
+   426     59.6 MiB     59.6 MiB           1       users_conn = get_users_connection()
+   427                                         
+   428     59.6 MiB      0.0 MiB           3       current_user = users_conn.execute("""
+   429                                                 SELECT user_id, role, account_status
+   430                                                 FROM users
+   431                                                 WHERE user_id = ?
+   432     59.6 MiB      0.0 MiB           2       """, (current_user_id,)).fetchone()
+   433                                         
+   434     59.6 MiB      0.0 MiB           1       users_conn.close()
+   435                                         
+   436     59.6 MiB      0.0 MiB           1       if not current_user or current_user["account_status"] != "Active":
+   437                                                 return jsonify({
+   438                                                     "message": "Account not active or not found"
+   439                                                 }), 403
+   440                                         
+   441     59.6 MiB      0.0 MiB           1       if current_user["role"] not in [
+   442                                                 "Security Administrator",
+   443                                                 "Auditor"
+   444                                             ]:
+   445                                                 return jsonify({
+   446                                                     "message": "Permission denied"
+   447                                                 }), 403
+   448                                         
+   449     59.6 MiB     59.6 MiB           1       conn = get_db_connection()
+   450                                         
+   451     59.6 MiB      0.0 MiB           2       assets = conn.execute("""
+   452                                                 SELECT * FROM assets
+   453                                                 ORDER BY asset_id
+   454     59.6 MiB      0.0 MiB           1       """).fetchall()
+   455                                         
+   456     59.6 MiB      0.0 MiB           1       conn.close()
+   457                                         
+   458     59.6 MiB      0.0 MiB           3       return jsonify({
+   459     59.6 MiB      0.0 MiB           1           "message": "Assets retrieved successfully",
+   460     59.6 MiB      0.0 MiB           1           "count": len(assets),
+   461     59.6 MiB      0.0 MiB           2           "assets": [dict(asset) for asset in assets]
+   462     59.6 MiB      0.0 MiB           1       }), 200
+
+
+Filename: C:\Users\HP\Desktop\SecurityProject-Hanaa Ballout\service2_assets\app.py
+
+Line #    Mem usage    Increment  Occurrences   Line Contents
+=============================================================
+   516     59.9 MiB     59.8 MiB           3   @app.route("/Hanaa-Ballout/assets/search", methods=["GET"])
+   517                                         @jwt_required()
+   518                                         def search_assets():
+   519                                             """Search assets by supported query parameters for authorized users.
+   520                                             you can use partial matches for names/departments and exact matches for other filters."""
+   521                                         
+   522     59.9 MiB      0.0 MiB           3       current_user_id = get_jwt_identity()
+   523                                         
+   524     59.9 MiB    179.5 MiB           3       users_conn = get_users_connection()
+   525                                         
+   526     60.0 MiB      0.1 MiB           9       current_user = users_conn.execute("""
+   527                                                 SELECT user_id, role, account_status
+   528                                                 FROM users
+   529                                                 WHERE user_id = ?
+   530     60.0 MiB      0.0 MiB           6       """, (current_user_id,)).fetchone()
+   531                                         
+   532     60.0 MiB      0.0 MiB           3       users_conn.close()
+   533                                         
+   534     60.0 MiB      0.0 MiB           3       if not current_user or current_user["account_status"] != "Active":
+   535                                                 return jsonify({
+   536                                                     "message": "Account not active or not found"
+   537                                                 }), 403
+   538                                         
+   539     60.0 MiB      0.0 MiB           3       if current_user["role"] not in [
+   540                                                 "Security Administrator",
+   541                                                 "Security Analyst",
+   542                                                 "Auditor"
+   543                                             ]:
+   544                                                 return jsonify({
+   545                                                     "message": "Permission denied"
+   546                                                 }), 403
+   547                                         
+   548     60.0 MiB      0.0 MiB           3       allowed_filters = [
+   549                                                 "asset_name",
+   550                                                 "asset_type",
+   551                                                 "ip_address",
+   552                                                 "department",
+   553                                                 "criticality_level"
+   554                                             ]
+   555                                         
+   556     60.0 MiB      0.0 MiB           3       filters = request.args.to_dict()
+   557                                         
+   558     60.0 MiB      0.0 MiB           3       if not filters:
+   559     59.8 MiB      0.0 MiB           3           return jsonify({
+   560     59.8 MiB      0.0 MiB           1               "message": "At least one search parameter is required"
+   561     59.8 MiB      0.0 MiB           1           }), 400
+   562                                         
+   563     60.0 MiB      0.0 MiB           3       for field, value in filters.items():
+   564     60.0 MiB      0.0 MiB           2           if field not in allowed_filters:
+   565     60.0 MiB      0.0 MiB           3               return jsonify({
+   566     60.0 MiB      0.0 MiB           1                   "message": f"Invalid search parameter: {field}"
+   567     60.0 MiB      0.0 MiB           1               }), 400
+   568                                         
+   569     59.8 MiB      0.0 MiB           1           if not value.strip():
+   570                                                     return jsonify({
+   571                                                         "message": f"{field} cannot be empty"
+   572                                                     }), 400
+   573                                         
+   574     59.8 MiB      0.0 MiB           1       if "criticality_level" in filters:
+   575                                                 if filters["criticality_level"] not in [
+   576                                                     "Low", "Medium", "High", "Critical"
+   577                                                 ]:
+   578                                                     return jsonify({
+   579                                                         "message": "Invalid criticality level"
+   580                                                     }), 400
+   581                                         
+   582     59.8 MiB      0.0 MiB           1       query = "SELECT * FROM assets WHERE 1=1"
+   583     59.8 MiB      0.0 MiB           1       values = []
+   584                                         
+   585     59.8 MiB      0.0 MiB           2       for field, value in filters.items():
+   586     59.8 MiB      0.0 MiB           1           if field in ["asset_name", "department"]:
+   587     59.8 MiB      0.0 MiB           1               query += f" AND {field} LIKE ?"
+   588     59.8 MiB      0.0 MiB           1               values.append(f"%{value}%")
+   589                                                 else:
+   590                                                     query += f" AND {field} = ?"
+   591                                                     values.append(value)
+   592                                         
+   593     59.8 MiB      0.0 MiB           1       query += " ORDER BY asset_id"
+   594                                         
+   595     59.8 MiB     59.8 MiB           1       conn = get_db_connection()
+   596                                         
+   597     59.8 MiB      0.0 MiB           1       assets = conn.execute(query, values).fetchall()
+   598                                         
+   599     59.8 MiB      0.0 MiB           1       conn.close()
+   600                                         
+   601     59.8 MiB      0.0 MiB           3       return jsonify({
+   602     59.8 MiB      0.0 MiB           1           "message": "Asset search completed successfully",
+   603     59.8 MiB      0.0 MiB           1           "count": len(assets),
+   604     59.8 MiB      0.0 MiB           2           "assets": [dict(asset) for asset in assets]
+   605     59.8 MiB      0.0 MiB           1       }), 200
+
+
+Filename: C:\Users\HP\Desktop\SecurityProject-Hanaa Ballout\service2_assets\database.py
+
+Line #    Mem usage    Increment  Occurrences   Line Contents
+=============================================================
+    11     60.0 MiB    707.7 MiB          12   def get_db_connection():
+    12                                             """
+    13                                             create a connection to the SQLite assets database.
+    14                                             enable foreign key constraints and dictionary-like row access.
+    15                                             """
+    16     60.1 MiB      0.1 MiB          12       conn = sqlite3.connect(DATABASE)
+    17     60.1 MiB      0.0 MiB          12       conn.row_factory = sqlite3.Row
+    18     60.1 MiB      0.0 MiB          12       conn.execute("PRAGMA foreign_keys = ON")
+    19     60.1 MiB      0.0 MiB          12       return conn
+
+
+Filename: C:\Users\HP\Desktop\SecurityProject-Hanaa Ballout\service2_assets\app.py
+
+Line #    Mem usage    Increment  Occurrences   Line Contents
+=============================================================
+    26     59.9 MiB   1286.0 MiB          22   def get_users_connection():
+    27                                             """Connect to the Service 1 users database for identity and role checks."""
+    28     59.9 MiB      0.2 MiB          22       conn = sqlite3.connect(USERS_DB)
+    29     59.9 MiB      0.0 MiB          22       conn.row_factory = sqlite3.Row
+    30     59.9 MiB      0.0 MiB          22       return conn
+
+

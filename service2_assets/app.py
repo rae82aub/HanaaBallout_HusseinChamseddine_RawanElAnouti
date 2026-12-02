@@ -163,12 +163,14 @@ def add_asset():
             "message": "owner_id must be a positive integer"
         }), 400
 
-    owner = users_conn.execute("""
-        SELECT user_id
-        FROM users
-        WHERE user_id = ?
-    """, (owner_id,)).fetchone()
-
+    if owner_id == current_user["user_id"]:
+        owner = current_user
+    else:
+        owner = users_conn.execute("""
+            SELECT user_id
+            FROM users
+            WHERE user_id = ?
+        """, (owner_id,)).fetchone()
     users_conn.close()
 
     if not owner:
