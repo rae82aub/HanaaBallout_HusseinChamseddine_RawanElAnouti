@@ -1,0 +1,19 @@
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "service8-notifications"
+version = "1.0.0"
+description = "Notification and Alert Management Service - Sprint 2"
+requires-python = ">=3.10"
+dependencies = [
+    "Flask",
+    "Flask-JWT-Extended",
+    "python-dotenv",
+    "requests"
+]
+
+[tool.setuptools]
+py-modules = ["app", "database"]
