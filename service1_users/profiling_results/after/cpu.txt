@@ -1,0 +1,67 @@
+         47209 function calls (46605 primitive calls) in 0.865 seconds
+
+   Ordered by: cumulative time
+   List reduced from 749 to 25 due to restriction <25>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+       22    0.000    0.000    0.862    0.039 runner.py:173(pytest_runtest_call)
+       22    0.000    0.000    0.861    0.039 python.py:1796(runtest)
+       22    0.000    0.000    0.861    0.039 _caller.py:181(__call__)
+       22    0.000    0.000    0.860    0.039 _manager.py:174(_hookexec)
+       22    0.000    0.000    0.860    0.039 _execution.py:89(_multicall)
+       22    0.000    0.000    0.860    0.039 python.py:180(pytest_pyfunc_call)
+       25    0.000    0.000    0.856    0.034 testing.py:204(open)
+       25    0.000    0.000    0.842    0.034 test.py:1062(open)
+       25    0.000    0.000    0.841    0.034 test.py:984(run_wsgi_app)
+       25    0.000    0.000    0.836    0.033 test.py:1230(run_wsgi_app)
+       25    0.000    0.000    0.835    0.033 app.py:1529(__call__)
+       25    0.000    0.000    0.835    0.033 app.py:1479(wsgi_app)
+       25    0.000    0.000    0.828    0.033 app.py:904(full_dispatch_request)
+       25    0.000    0.000    0.826    0.033 app.py:879(dispatch_request)
+       17    0.000    0.000    0.825    0.049 test.py:1168(post)
+        8    0.000    0.000    0.745    0.093 security.py:36(_hash_internal)
+        8    0.745    0.093    0.745    0.093 {built-in method _hashlib.scrypt}
+       13    0.000    0.000    0.610    0.047 app.py:35(register_user)
+        6    0.000    0.000    0.560    0.093 security.py:88(generate_password_hash)
+        1    0.000    0.000    0.206    0.206 test_users.py:104(test_login_success)
+        1    0.000    0.000    0.201    0.201 test_users.py:118(test_login_wrong_password)
+        4    0.000    0.000    0.198    0.049 app.py:158(login_user)
+        2    0.000    0.000    0.186    0.093 security.py:127(check_password_hash)
+        1    0.000    0.000    0.109    0.109 test_users.py:92(test_duplicate_email)
+        1    0.000    0.000    0.103    0.103 test_users.py:80(test_duplicate_username)
+
+
+         47209 function calls (46605 primitive calls) in 0.865 seconds
+
+   Ordered by: cumulative time
+   List reduced from 749 to 26 due to restriction <'app\\.py|database\\.py'>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+       25    0.000    0.000    0.835    0.033 app.py:1529(__call__)
+       25    0.000    0.000    0.835    0.033 app.py:1479(wsgi_app)
+       25    0.000    0.000    0.828    0.033 app.py:904(full_dispatch_request)
+       25    0.000    0.000    0.826    0.033 app.py:879(dispatch_request)
+       13    0.000    0.000    0.610    0.047 app.py:35(register_user)
+        4    0.000    0.000    0.198    0.049 app.py:158(login_user)
+       24    0.000    0.000    0.028    0.001 database.py:15(get_connection)
+        2    0.000    0.000    0.006    0.003 app.py:226(update_user)
+        2    0.000    0.000    0.003    0.002 app.py:391(get_user_by_username)
+       25    0.000    0.000    0.002    0.000 app.py:1407(request_context)
+        1    0.000    0.000    0.002    0.002 app.py:308(delete_user)
+        1    0.000    0.000    0.001    0.001 app.py:355(get_all_users)
+       50    0.000    0.000    0.001    0.000 app.py:425(create_url_adapter)
+       25    0.000    0.000    0.001    0.000 app.py:922(finalize_request)
+       32    0.000    0.000    0.000    0.000 app.py:966(ensure_sync)
+        1    0.000    0.000    0.000    0.000 app.py:779(handle_user_exception)
+       35    0.000    0.000    0.000    0.000 app.py:1326(do_teardown_request)
+       25    0.000    0.000    0.000    0.000 app.py:1298(process_response)
+       25    0.000    0.000    0.000    0.000 app.py:1271(preprocess_request)
+       25    0.000    0.000    0.000    0.000 app.py:1129(make_response)
+       35    0.000    0.000    0.000    0.000 app.py:1360(do_teardown_appcontext)
+       25    0.000    0.000    0.000    0.000 app.py:1386(app_context)
+        1    0.000    0.000    0.000    0.000 app.py:27(home)
+        1    0.000    0.000    0.000    0.000 app.py:823(_find_error_handler)
+       25    0.000    0.000    0.000    0.000 app.py:549(debug)
+        6    0.000    0.000    0.000    0.000 app.py:272(<genexpr>)
+
+

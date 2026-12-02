@@ -102,6 +102,24 @@ def register_user():
         return jsonify({
             "message": "Password must contain at least 8 characters"
         }), 400
+    connection = get_connection()
+
+    try:
+        existing_user = connection.execute(
+            """
+            SELECT 1 FROM users
+            WHERE username = ? OR email = ?
+            LIMIT 1
+            """,
+            (username, email)
+        ).fetchone()
+    finally:
+        connection.close()
+
+    if existing_user:
+        return jsonify({
+            "message": "Username or email already exists"
+        }), 409
 
     password_hash = generate_password_hash(data["password"])
 
