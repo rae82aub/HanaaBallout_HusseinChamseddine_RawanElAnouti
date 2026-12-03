@@ -51,6 +51,10 @@ def create_tables():
                 ON DELETE CASCADE
         )
     """)
+    cursor.execute("""
+        CREATE INDEX IF NOT EXISTS idx_actions_playbook_step
+        ON response_actions(playbook_id, step_number)
+    """)
 
     connection.commit()
     connection.close()

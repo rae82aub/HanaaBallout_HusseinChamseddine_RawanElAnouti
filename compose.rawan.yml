@@ -50,6 +50,34 @@ services:
       - security-network
 
     restart: unless-stopped
+  
+  playbooks:
+    build:
+      context: .
+      dockerfile: service9_playbooks/Dockerfile
+    image: sprint2-service9:1.0
+    container_name: sprint2-rawan-playbooks
+
+    ports:
+      - "5009:5009"
+
+    env_file:
+      - .env
+
+    environment:
+      USERS_DB_PATH: /app/service1_users/database.db
+      AUDIT_DB_PATH: /app/service5_logs/database.db
+
+    volumes:
+      - ${HOME}/Desktop/sprint2-docker-data/service1_users:/app/service1_users
+      - ${HOME}/Desktop/sprint2-docker-data/service9_playbooks/database.db:/app/service9_playbooks/database.db
+      - ${HOME}/Desktop/sprint2-docker-data/service5_logs:/app/service5_logs
+
+    networks:
+      - security-network
+
+    restart: unless-stopped
+
 
 networks:
   security-network:
