@@ -12,7 +12,7 @@ app = Flask(__name__)
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 app.config["JWT_SECRET_KEY"] = os.environ.get("JWT_SECRET_KEY")
 jwt = JWTManager(app)
-# Sprint II - HTTP error handling
+# Sprint 2 HTTP error handling
 
 @jwt.unauthorized_loader
 def missing_token(reason):
@@ -76,6 +76,53 @@ def get_users_connection():
     conn.row_factory = sqlite3.Row
     return conn
 
+# Sprint II - Health and readiness enhancement
+
+@app.route("/health", methods=["GET"])
+def health():
+    return jsonify({
+        "service": "Assets",
+        "status": "healthy"
+    }), 200
+
+
+@app.route("/ready", methods=["GET"])
+def readiness():
+    checks = {
+        "assets_database": "unavailable",
+        "users_database": "unavailable"
+    }
+
+    try:
+        conn = get_db_connection()
+        try:
+            conn.execute("SELECT 1 FROM assets LIMIT 1")
+            checks["assets_database"] = "available"
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        app.logger.warning("Assets database readiness check failed")
+
+    try:
+        conn = get_users_connection()
+        try:
+            conn.execute("SELECT 1 FROM users LIMIT 1")
+            checks["users_database"] = "available"
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        app.logger.warning("Users database readiness check failed")
+
+    ready = all(
+        status == "available"
+        for status in checks.values()
+    )
+
+    return jsonify({
+        "service": "Assets",
+        "status": "ready" if ready else "not ready",
+        "checks": checks
+    }), 200 if ready else 503
 
 @app.route("/", methods=["GET"])
 def home():
