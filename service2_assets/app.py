@@ -12,7 +12,54 @@ app = Flask(__name__)
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 app.config["JWT_SECRET_KEY"] = os.environ.get("JWT_SECRET_KEY")
 jwt = JWTManager(app)
+# Sprint II - HTTP error handling
 
+@jwt.unauthorized_loader
+def missing_token(reason):
+    return jsonify({
+        "message": "Authentication required"
+    }), 401
+
+
+@jwt.invalid_token_loader
+def invalid_token(reason):
+    return jsonify({
+        "message": "Invalid authentication token"
+    }), 401
+
+
+@jwt.expired_token_loader
+def expired_token(jwt_header, jwt_payload):
+    return jsonify({
+        "message": "Authentication token has expired"
+    }), 401
+
+
+@app.errorhandler(sqlite3.OperationalError)
+def database_error(error):
+    app.logger.error("Database operation failed", exc_info=True)
+
+    error_code = getattr(error, "sqlite_errorcode", 0) & 0xFF
+
+    if error_code in (
+        sqlite3.SQLITE_BUSY,
+        sqlite3.SQLITE_LOCKED,
+        sqlite3.SQLITE_CANTOPEN
+    ):
+        return jsonify({
+            "message": "Database temporarily unavailable"
+        }), 503
+
+    return jsonify({
+        "message": "Internal server error"
+    }), 500
+
+
+@app.errorhandler(500)
+def internal_server_error(error):
+    return jsonify({
+        "message": "Internal server error"
+    }), 500
 init_db()
 
 USERS_DB = Path(
