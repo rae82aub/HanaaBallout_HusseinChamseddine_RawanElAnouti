@@ -53,6 +53,17 @@ def init_db():
             resolution_date TEXT
         )
     """)
+    
+     # Sprint II - Database indexing enhancement
+    conn.execute("""
+        CREATE INDEX IF NOT EXISTS idx_vulnerabilities_asset_id
+        ON vulnerabilities(asset_id)
+    """)
+
+    conn.execute("""
+        CREATE INDEX IF NOT EXISTS idx_vulnerabilities_cve_id
+        ON vulnerabilities(cve_id)
+    """)
 
     conn.commit()
     conn.close()
