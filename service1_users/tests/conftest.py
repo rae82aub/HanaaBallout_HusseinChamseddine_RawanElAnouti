@@ -33,3 +33,11 @@ def valid_user():
         "department": "IT",
         "role": "Regular Employee"
     }
+#resets the rate limiting counters before and after each testt
+@pytest.fixture(autouse=True)
+def reset_rate_limiter():
+    from app import limiter
+
+    limiter.reset()
+    yield
+    limiter.reset()

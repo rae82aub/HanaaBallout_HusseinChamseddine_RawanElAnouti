@@ -3,3 +3,4 @@ Flask-JWT-Extended
 python-dotenv
 requests
 Werkzeug
+Flask-Limiter==4.1.1

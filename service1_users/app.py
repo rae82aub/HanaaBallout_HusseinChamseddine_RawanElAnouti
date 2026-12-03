@@ -13,14 +13,23 @@ import sqlite3
 import os
 from dotenv import load_dotenv
 from pathlib import Path
-
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 app = Flask(__name__)
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 app.config["JWT_SECRET_KEY"] = os.environ.get("JWT_SECRET_KEY")
 jwt = JWTManager(app)
-# Sprint II - HTTP error handling
+
+# Sprint2 - Rate limiting enhancement
+limiter = Limiter(
+    key_func=get_remote_address,
+    app=app,
+    storage_uri="memory://",
+    headers_enabled=True
+)
+# Sprint 2 - HTTP error handling
 
 @jwt.unauthorized_loader
 def missing_token(reason):
@@ -68,6 +77,13 @@ def internal_server_error(error):
     return jsonify({
         "message": "Internal server error"
     }), 500
+
+@app.errorhandler(429)
+def rate_limit_exceeded(error):
+    return jsonify({
+        "message": "Too many login attempts. Please try again later."
+    }), 429
+
 create_tables()
 
 
@@ -203,6 +219,7 @@ def register_user():
         connection.close()
 
 @app.route("/Hanaa-Ballout/users/login", methods=["POST"])
+@limiter.limit(lambda: os.getenv("LOGIN_RATE_LIMIT", "5 per minute"))
 def login_user():
     """authenticate a user by username or email and password.
     Only active accounts can log in; successful login updates the

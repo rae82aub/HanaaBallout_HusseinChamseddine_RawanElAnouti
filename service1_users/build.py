@@ -18,7 +18,7 @@ def initialize(project):
     project.depends_on("python-dotenv")
     project.depends_on("requests")
     project.depends_on("Werkzeug")
-
+    project.depends_on("Flask-Limiter", "4.1.1")
 
 @task
 def build_service(logger):
