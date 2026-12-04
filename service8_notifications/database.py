@@ -1,8 +1,16 @@
+import os
 import sqlite3
 from pathlib import Path
 
-DB_PATH = Path(__file__).resolve().parent / "database.db"
-USERS_DB_PATH = Path(__file__).resolve().parent.parent / "service1_users" / "database.db"
+DB_PATH = Path(os.getenv(
+    "SERVICE_DB_PATH",
+    str(Path(__file__).resolve().parent / "database.db")
+))
+
+USERS_DB_PATH = Path(os.getenv(
+    "USERS_DB_PATH",
+    str(Path(__file__).resolve().parent.parent / "service1_users" / "database.db")
+))
 
 
 def get_connection():

@@ -35,7 +35,7 @@ def valid_user():
     }
 #resets the rate limiting counters before and after each testt
 @pytest.fixture(autouse=True)
-def reset_rate_limiter():
+def reset_rate_limiter(client):
     from app import limiter
 
     limiter.reset()

@@ -43,6 +43,10 @@ services:
     command: [flask, --app, app, run, --host=0.0.0.0, --port=5003]
     depends_on:
       users: {condition: service_healthy}
+      notifications: {condition: service_started}
+    environment:
+      <<: *shared-env
+      NOTIFICATION_SERVICE_URL: http://notifications:5008
     volumes: [users_data:/data/users, incidents_data:/data/incidents, logs_data:/data/logs]
 
   vulnerabilities:
@@ -94,6 +98,37 @@ services:
     depends_on: [users, assets, incidents, vulnerabilities, threats, logs]
     volumes: [users_data:/data/users, threats_data:/data/threats, logs_data:/data/logs]
 
+
+  notifications:
+    build:
+      context: .
+      dockerfile: service8_notifications/Dockerfile
+    environment:
+      <<: *shared-env
+      SERVICE_DB_PATH: /data/notifications/database.db
+    ports: ["127.0.0.1:5008:5008"]
+    depends_on:
+      users: {condition: service_healthy}
+    volumes:
+      - users_data:/data/users
+      - notifications_data:/data/notifications
+      - logs_data:/data/logs
+
+  playbooks:
+    build:
+      context: .
+      dockerfile: service9_playbooks/Dockerfile
+    environment:
+      <<: *shared-env
+      SERVICE_DB_PATH: /data/playbooks/database.db
+    ports: ["127.0.0.1:5009:5009"]
+    depends_on:
+      users: {condition: service_healthy}
+    volumes:
+      - users_data:/data/users
+      - playbooks_data:/data/playbooks
+      - logs_data:/data/logs
+
 volumes:
   users_data:
   assets_data:
@@ -101,3 +136,5 @@ volumes:
   vulnerabilities_data:
   threats_data:
   logs_data:
+  notifications_data:
+  playbooks_data:
