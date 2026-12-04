@@ -57,7 +57,10 @@ services:
     build:
       context: .
       dockerfile: service4_threats/Dockerfile
-    environment: *shared-env
+    environment:
+      <<: *shared-env
+      THREAT_RATE_LIMIT: ${THREAT_RATE_LIMIT:-60}
+      THREAT_RATE_WINDOW_SECONDS: ${THREAT_RATE_WINDOW_SECONDS:-60}
     ports: ["127.0.0.1:${THREATS_HOST_PORT:-5004}:5004"]
     depends_on:
       users: {condition: service_healthy}
@@ -84,6 +87,9 @@ services:
       INCIDENTS_API: http://incidents:5003/Rawan-El-Anouti/incidents
       VULNERABILITIES_API: http://vulnerabilities:5002/Hanaa-Ballout/vulnerabilities
       REPORT_SQLITE_FALLBACK: "0"
+      REPORT_FAILURE_THRESHOLD: ${REPORT_FAILURE_THRESHOLD:-3}
+      REPORT_RECOVERY_SECONDS: ${REPORT_RECOVERY_SECONDS:-15}
+      REPORT_TIMEOUT_SECONDS: ${REPORT_TIMEOUT_SECONDS:-5}
     ports: ["127.0.0.1:${REPORTS_HOST_PORT:-5006}:5006"]
     depends_on: [users, assets, incidents, vulnerabilities, threats, logs]
     volumes: [users_data:/data/users, threats_data:/data/threats, logs_data:/data/logs]

@@ -1,7 +1,9 @@
+import logging
 import os
 import sys
 from collections import Counter
 from contextlib import closing
+from math import isfinite
 from pathlib import Path
 
 import requests
@@ -25,6 +27,7 @@ from common import (
 )
 
 from service_errors import DependencyUnavailable, register_error_handlers
+from circuit import CircuitBreaker
 
 load_dotenv(PROJECT_DIR / ".env")
 
@@ -60,6 +63,30 @@ VULNERABILITIES_API = os.environ.get(
 )
 
 
+app.config.update(
+    REPORT_FAILURE_THRESHOLD=int(os.environ.get("REPORT_FAILURE_THRESHOLD", "3")),
+    REPORT_RECOVERY_SECONDS=float(os.environ.get("REPORT_RECOVERY_SECONDS", "15")),
+    REPORT_TIMEOUT_SECONDS=float(os.environ.get("REPORT_TIMEOUT_SECONDS", "5")),
+)
+
+if app.config["REPORT_FAILURE_THRESHOLD"] <= 0 or any(
+    not isfinite(app.config[key]) or app.config[key] <= 0
+    for key in ("REPORT_RECOVERY_SECONDS", "REPORT_TIMEOUT_SECONDS")
+):
+    raise ValueError("Report breaker thresholds and timeouts must be positive and finite")
+
+app.logger.setLevel(logging.INFO)
+BREAKERS = {
+    url: CircuitBreaker(
+        name, app.config["REPORT_FAILURE_THRESHOLD"], app.config["REPORT_RECOVERY_SECONDS"], app.logger,
+    )
+    for name, url in (
+        ("users", USERS_API), ("assets", ASSETS_API), ("incidents", INCIDENTS_API),
+        ("vulnerabilities", VULNERABILITIES_API),
+    )
+}
+
+
 def auth_headers():
     return {"Authorization": request.headers.get("Authorization", "")}
 
@@ -67,7 +94,8 @@ def auth_headers():
 def fetch_api_list(url, list_key=None):
     """Collect a validated list from an upstream service."""
     try:
-        response = requests.get(url, headers=auth_headers(), timeout=5)
+        response = requests.get(url, headers=auth_headers(),
+                                timeout=app.config["REPORT_TIMEOUT_SECONDS"])
         if response.status_code != 200:
             raise DependencyUnavailable(f"Upstream returned HTTP {response.status_code}")
         payload = response.json()
@@ -90,7 +118,7 @@ def read_table(db_path, query):
 
 def collect_with_fallback(url, list_key, db_path, query):
     try:
-        return fetch_api_list(url, list_key)
+        return BREAKERS[url].call(fetch_api_list, url, list_key)
     except DependencyUnavailable:
         if not app.config["REPORT_SQLITE_FALLBACK"]:
             raise
