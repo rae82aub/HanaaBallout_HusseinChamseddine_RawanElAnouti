@@ -10,7 +10,7 @@ build:
 	$(PYB) build_service
 
 test:
-	$(PYTHON) -m pytest tests
+	"$(PYTHON)" -m pytest -c ../pytest.ini tests
 
 clean:
 	rm -rf target .pytest_cache
