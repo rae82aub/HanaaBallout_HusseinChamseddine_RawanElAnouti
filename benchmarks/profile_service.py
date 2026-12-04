@@ -77,6 +77,7 @@ def create_fixture(workdir, folder, row_count):
                 ((1 + i % 250, actions[i % len(actions)]) for i in range(row_count)),
             )
 
+    sys.path.insert(0, str(ROOT / folder))
     module = load(folder + "_profiled", ROOT / folder / "app.py")
     module.PROJECT_DIR = workdir
     module.app.config.update(TESTING=True)

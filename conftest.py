@@ -48,6 +48,7 @@ def sandbox(tmp_path, monkeypatch):
             database = load_module(f"{service}_database", directory / "database.py")
             database.DATABASE = str(paths["threats" if service.startswith("service4") else "logs"])
             monkeypatch.setitem(sys.modules, "database", database)
+        monkeypatch.syspath_prepend(str(directory))
         module = load_module(f"{service}_app", directory / "app.py")
         module.app.config.update(TESTING=True)
         return module
