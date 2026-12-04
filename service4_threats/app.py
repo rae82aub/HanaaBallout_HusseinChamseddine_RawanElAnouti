@@ -16,6 +16,8 @@ sys.path.append(str(PROJECT_DIR))
 
 from common import PREFIX, role_required, write_audit_log
 
+from service_errors import register_error_handlers
+
 load_dotenv(PROJECT_DIR / ".env")
 
 app = Flask(__name__)
@@ -25,6 +27,7 @@ if not app.config["JWT_SECRET_KEY"]:
     raise RuntimeError("JWT_SECRET_KEY is missing from .env")
 
 jwt = JWTManager(app)
+register_error_handlers(app, jwt)
 init_db()
 
 VALID_TYPES = [
@@ -259,6 +262,8 @@ def get_threat(threat_id):
     """Retrieve a threat indicator by ID.
     Accessible to Security Administrators, Security Analysts, and Auditors.
     """
+    if threat_id > 2**63 - 1:
+        return jsonify({"message": "Threat not found"}), 404
     conn = get_db_connection()
     threat = conn.execute(
         "SELECT * FROM threats WHERE threat_id = ?",
@@ -281,6 +286,8 @@ def update_threat(threat_id):
     """Update description, severity, or source for an existing threat.
     Accessible only to Security Administrators.
     """
+    if threat_id > 2**63 - 1:
+        return jsonify({"message": "Threat not found"}), 404
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict) or not data:
@@ -361,6 +368,8 @@ def delete_threat(threat_id):
     """Delete a threat indicator by ID.
     Accessible only to Security Administrators.
     """
+    if threat_id > 2**63 - 1:
+        return jsonify({"message": "Threat not found"}), 404
     conn = get_db_connection()
     threat = conn.execute(
         "SELECT * FROM threats WHERE threat_id = ?",

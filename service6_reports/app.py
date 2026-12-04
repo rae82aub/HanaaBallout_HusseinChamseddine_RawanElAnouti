@@ -1,10 +1,11 @@
 import os
 import sys
 from collections import Counter
+from contextlib import closing
 from pathlib import Path
 
 import requests
-from flask import Flask, request, jsonify
+from flask import Flask, g, request, jsonify
 from flask_jwt_extended import JWTManager
 from dotenv import load_dotenv
 
@@ -22,6 +23,8 @@ from common import (
     users_db_path,
 )
 
+from service_errors import DependencyUnavailable, register_error_handlers
+
 load_dotenv(PROJECT_DIR / ".env")
 
 app = Flask(__name__)
@@ -31,8 +34,10 @@ if not app.config["JWT_SECRET_KEY"]:
     raise RuntimeError("JWT_SECRET_KEY is missing from .env")
 
 jwt = JWTManager(app)
+register_error_handlers(app, jwt)
 
 SERVICE_NAME = "Security Reports"
+app.config["REPORT_SQLITE_FALLBACK"] = os.environ.get("REPORT_SQLITE_FALLBACK", "1") == "1"
 REPORT_ROLES = ["Security Administrator", "Auditor"]
 OPEN_INCIDENT_STATUSES = ["Open", "Under Investigation", "Mitigated"]
 
@@ -59,59 +64,63 @@ def auth_headers():
 
 
 def fetch_api_list(url, list_key=None):
-    """Collect a list of records from a teammate service API."""
+    """Collect a validated list from an upstream service."""
     try:
         response = requests.get(url, headers=auth_headers(), timeout=5)
-    except requests.RequestException:
-        return None
-
-    if response.status_code != 200:
-        return None
-
-    payload = response.json()
-    if isinstance(payload, list):
-        return payload
-    if list_key and isinstance(payload, dict) and list_key in payload:
-        return payload[list_key]
-    return None
+        if response.status_code != 200:
+            raise DependencyUnavailable(f"Upstream returned HTTP {response.status_code}")
+        payload = response.json()
+    except (requests.RequestException, ValueError) as error:
+        raise DependencyUnavailable("Upstream request failed") from error
+    if isinstance(payload, dict) and list_key:
+        payload = payload.get(list_key)
+    if not isinstance(payload, list) or any(not isinstance(row, dict) for row in payload):
+        raise DependencyUnavailable("Upstream returned an invalid record list")
+    return payload
 
 
 def read_table(db_path, query):
-    """Read rows from a teammate SQLite database when the API is unavailable."""
-    if not Path(db_path).exists():
-        return []
-    connection = connect_sqlite(db_path)
-    rows = [dict(row) for row in connection.execute(query).fetchall()]
-    connection.close()
-    return rows
+    """Read a SQLite data source and distinguish a missing file from empty data."""
+    if not Path(db_path).is_file():
+        raise DependencyUnavailable("SQLite data source is missing")
+    with closing(connect_sqlite(db_path)) as connection:
+        return [dict(row) for row in connection.execute(query)]
+
+
+def collect_with_fallback(url, list_key, db_path, query):
+    try:
+        return fetch_api_list(url, list_key)
+    except DependencyUnavailable:
+        if not app.config["REPORT_SQLITE_FALLBACK"]:
+            raise
+        records = read_table(db_path, query)
+        g.report_fallback = True
+        return records
+
+
+@app.after_request
+def disclose_report_fallback(response):
+    if g.get("report_fallback") and response.status_code == 200:
+        response.headers["X-Report-Data-Source"] = "sqlite-fallback"
+    return response
 
 
 def collect_users():
-    records = fetch_api_list(USERS_API)
-    if records is not None:
-        return records
-    return read_table(users_db_path(), "SELECT * FROM users")
+    return collect_with_fallback(USERS_API, "users", users_db_path(), "SELECT user_id FROM users")
 
 
 def collect_assets():
-    records = fetch_api_list(ASSETS_API, "assets")
-    if records is not None:
-        return records
-    return read_table(ASSETS_DB, "SELECT * FROM assets")
+    return collect_with_fallback(ASSETS_API, "assets", ASSETS_DB, "SELECT * FROM assets")
 
 
 def collect_incidents():
-    records = fetch_api_list(INCIDENTS_API, "incidents")
-    if records is not None:
-        return records
-    return read_table(INCIDENTS_DB, "SELECT * FROM incidents")
+    return collect_with_fallback(INCIDENTS_API, "incidents", INCIDENTS_DB, "SELECT * FROM incidents")
 
 
 def collect_vulnerabilities():
-    records = fetch_api_list(VULNERABILITIES_API, "vulnerabilities")
-    if records is not None:
-        return records
-    return read_table(VULNERABILITIES_DB, "SELECT * FROM vulnerabilities")
+    return collect_with_fallback(
+        VULNERABILITIES_API, "vulnerabilities", VULNERABILITIES_DB, "SELECT * FROM vulnerabilities"
+    )
 
 
 def collect_threats():
@@ -121,6 +130,14 @@ def collect_threats():
 def collect_logs():
     logs_db = PROJECT_DIR / "service5_logs" / "database.db"
     return read_table(logs_db, "SELECT * FROM logs ORDER BY log_id")
+
+
+def report_limit():
+    raw = request.args.get("limit", "5")
+    if not raw.isascii() or not raw.isdecimal() or len(raw) > 3:
+        return None
+    value = int(raw)
+    return value if 1 <= value <= 100 else None
 
 
 def group_counts(records, field):
@@ -209,12 +226,15 @@ def asset_report():
 @role_required(REPORT_ROLES, SERVICE_NAME)
 def threat_report():
     """Return threat totals grouped by severity and type, plus recent threats."""
+    limit = report_limit()
+    if limit is None:
+        return jsonify(message="limit must be an integer from 1 to 100"), 400
     threats = collect_threats()
     recent_threats = sorted(
         threats,
         key=lambda item: item.get("date_added") or "",
         reverse=True
-    )[:5]
+    )[:limit]
 
     return jsonify({
         "message": "Threat report generated successfully",
@@ -254,12 +274,15 @@ def vulnerability_report():
 @role_required(REPORT_ROLES, SERVICE_NAME)
 def activity_report():
     """Return security activity statistics generated from audit logs."""
+    limit = report_limit()
+    if limit is None:
+        return jsonify(message="limit must be an integer from 1 to 100"), 400
     logs = collect_logs()
     actions = [str(log.get("action", "")) for log in logs]
     action_counts = Counter(actions)
     most_performed = [
         {"action": action, "count": count}
-        for action, count in action_counts.most_common(5)
+        for action, count in action_counts.most_common(limit)
     ]
 
     login_attempts = [

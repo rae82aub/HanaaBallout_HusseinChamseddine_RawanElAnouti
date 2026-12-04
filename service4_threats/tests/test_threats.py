@@ -1,3 +1,4 @@
+from datetime import timedelta
 import pytest
 
 URL = "/Hussein-Chamseddine/threats"
@@ -60,3 +61,22 @@ def test_permissions_and_search_filters(service, auth):
     assert client.post(URL, json=THREAT, headers=auth(service.app, 2)).status_code == 403
     for query in ("", "?unknown=1", "?source=", "?severity=Severe"):
         assert client.get(f"{URL}/search{query}", headers=auth(service.app)).status_code == 400
+
+
+def test_invalid_and_expired_tokens(service, auth):
+    client = service.app.test_client()
+    for headers in (
+        {"Authorization": "Bearer malformed"},
+        auth(service.app, expires_delta=timedelta(seconds=-10)),
+    ):
+        response = client.get(URL, headers=headers)
+        assert response.status_code == 401
+        assert response.json == {"message": "Valid authentication credentials are required"}
+
+
+def test_database_error_does_not_expose_details(service, auth, monkeypatch):
+    def fail():
+        raise RuntimeError("private file path")
+    monkeypatch.setattr(service, "get_db_connection", fail)
+    result = service.app.test_client().get(URL, headers=auth(service.app))
+    assert (result.status_code, result.json) == (500, {"message": "Internal server error"})

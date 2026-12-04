@@ -66,3 +66,36 @@ def test_permissions_and_missing_route(service, auth):
     assert client.get(f"{URL}/summary").status_code == 401
     assert client.get(f"{URL}/summary", headers=auth(service.app, 3)).status_code == 403
     assert client.get(f"{URL}/unknown", headers=auth(service.app)).status_code == 404
+
+
+def test_timeout_and_missing_fallback_returns_503(service, auth, monkeypatch, tmp_path):
+    def timeout(*args, **kwargs):
+        raise service.requests.Timeout()
+    monkeypatch.setattr(service.requests, "get", timeout)
+    monkeypatch.setattr(service, "ASSETS_DB", tmp_path / "missing.db")
+    response = service.app.test_client().get(f"{URL}/assets", headers=auth(service.app))
+    assert response.status_code == 503
+    assert response.json == {"message": "A required service is temporarily unavailable"}
+
+
+def test_usable_fallback_is_disclosed(service, auth, monkeypatch, tmp_path):
+    def timeout(*args, **kwargs):
+        raise service.requests.Timeout()
+    monkeypatch.setattr(service.requests, "get", timeout)
+    path = tmp_path / "assets.db"
+    with sqlite3.connect(path) as connection:
+        connection.execute("CREATE TABLE assets (asset_type TEXT, criticality_level TEXT)")
+    connection.close()
+    monkeypatch.setattr(service, "ASSETS_DB", path)
+    response = service.app.test_client().get(f"{URL}/assets", headers=auth(service.app))
+    assert response.status_code == 200
+    assert response.json["report"]["total_assets"] == 0
+    assert response.headers["X-Report-Data-Source"] == "sqlite-fallback"
+
+
+@pytest.mark.parametrize("value", ["0", "101", "", "abc", "²"])
+def test_invalid_limit(service, auth, value):
+    response = service.app.test_client().get(
+        f"{URL}/activity", query_string={"limit": value}, headers=auth(service.app)
+    )
+    assert response.status_code == 400

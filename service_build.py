@@ -19,7 +19,7 @@ def configure(project, description, dependencies):
 def source_files(project):
     service = Path(project.basedir)
     sources = sorted(path for path in service.glob("*.py") if path.name != "build.py")
-    for path in (service.parent / "common.py", *sources):
+    for path in (service.parent / "common.py", service.parent / "service_errors.py", *sources):
         yield path, path.relative_to(service.parent)
 
 

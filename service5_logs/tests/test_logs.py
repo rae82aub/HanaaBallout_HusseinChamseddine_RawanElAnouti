@@ -63,3 +63,25 @@ def test_permissions_and_filters(service, auth):
     for query in ("", "?unknown=1", "?action=", "?severity=Severe", "?user=-1"):
         assert client.get(f"{URL}/search{query}", headers=auth(service.app)).status_code == 400
     assert client.get(f"{URL}/user/999", headers=auth(service.app)).status_code == 404
+
+
+@pytest.mark.parametrize("bad", [True, 2.3, "²", "100000000000000000000", -3])
+def test_positive_integral_ids(service, auth, bad):
+    with pytest.raises(ValueError):
+        service.parse_user_id(bad)
+    assert service.app.test_client().post(
+        URL, json=dict(LOG, user_id=bad), headers=auth(service.app)
+    ).status_code == 400
+
+
+@pytest.mark.parametrize(("error", "expected", "message"), [
+    (RuntimeError("private location"), 500, "Internal server error"),
+    (sqlite3.OperationalError("database is locked"), 503,
+     "A required service is temporarily unavailable"),
+])
+def test_storage_errors_have_safe_messages(service, auth, monkeypatch, error, expected, message):
+    def fail():
+        raise error
+    monkeypatch.setattr(service, "get_db_connection", fail)
+    result = service.app.test_client().get(URL, headers=auth(service.app))
+    assert (result.status_code, result.json) == (expected, {"message": message})
