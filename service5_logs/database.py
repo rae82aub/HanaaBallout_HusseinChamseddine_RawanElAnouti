@@ -9,7 +9,7 @@ def get_db_connection():
     create a connection to the SQLite audit logs database.
     enable foreign key constraints and dictionary-like row access.
     """
-    conn = sqlite3.connect(DATABASE)
+    conn = sqlite3.connect(os.environ.get("AUDIT_DB_PATH", DATABASE))
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
@@ -38,6 +38,8 @@ def init_db():
         )
     """)
 
+    conn.execute("CREATE INDEX IF NOT EXISTS logs_user_id_idx ON logs (user_id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS logs_severity_idx ON logs (severity)")
     conn.commit()
     conn.close()
 

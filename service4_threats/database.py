@@ -9,7 +9,7 @@ def get_db_connection():
     create a connection to the SQLite threats database.
     enable foreign key constraints and dictionary-like row access.
     """
-    conn = sqlite3.connect(DATABASE)
+    conn = sqlite3.connect(os.environ.get("THREATS_DB_PATH", DATABASE))
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn

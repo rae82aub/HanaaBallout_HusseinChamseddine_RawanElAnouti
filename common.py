@@ -20,7 +20,9 @@ LOGS_DB = Path(
         str(PROJECT_DIR / "service5_logs" / "database.db")
     )
 )
-THREATS_DB = PROJECT_DIR / "service4_threats" / "database.db"
+THREATS_DB = Path(os.environ.get(
+    "THREATS_DB_PATH", str(PROJECT_DIR / "service4_threats" / "database.db")
+))
 
 DEFAULT_USERS_DB = HANAA_DIR / "service1_users" / "database.db"
 ASSETS_DB = HANAA_DIR / "service2_assets" / "database.db"

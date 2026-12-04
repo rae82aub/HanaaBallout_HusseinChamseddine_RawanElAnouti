@@ -13,19 +13,37 @@ sys.path.append(str(PROJECT_DIR))
 
 from common import PREFIX, get_users_connection, role_required, write_audit_log
 
+from service_errors import register_error_handlers
+
 load_dotenv(PROJECT_DIR / ".env")
 
 app = Flask(__name__)
+# SQLite rows already provide a consistent field order. Avoid re-sorting each row.
+app.json.sort_keys = False
 app.config["JWT_SECRET_KEY"] = os.environ.get("JWT_SECRET_KEY")
 
 if not app.config["JWT_SECRET_KEY"]:
     raise RuntimeError("JWT_SECRET_KEY is missing from .env")
 
 jwt = JWTManager(app)
+register_error_handlers(app, jwt)
 init_db()
 
 VALID_SEVERITIES = ["Information", "Warning", "Error", "Critical"]
 SERVICE_NAME = "Security Audit Logging"
+
+
+def parse_user_id(value):
+    """Accept positive SQLite row IDs or their decimal string representation."""
+    if type(value) is int:
+        user_id = value
+    elif isinstance(value, str) and value.strip().isascii() and value.strip().isdecimal():
+        user_id = int(value)
+    else:
+        raise ValueError("Invalid user ID")
+    if not 0 < user_id <= 2**63 - 1:
+        raise ValueError("Invalid user ID")
+    return user_id
 
 
 def user_exists(user_id):
@@ -71,14 +89,13 @@ def create_log():
         if value is None or (isinstance(value, str) and not str(value).strip()):
             return jsonify({"message": f"{field} is required"}), 400
 
+    value = data["user_id"]
     try:
-        user_id = int(data["user_id"])
-        if user_id <= 0:
-            raise ValueError
-    except (TypeError, ValueError):
+        user_id = parse_user_id(value)
+    except ValueError:
         return jsonify({"message": "user_id must be a positive integer"}), 400
 
-    if not user_exists(user_id):
+    if user_id > 2**63 - 1 or not user_exists(user_id):
         return jsonify({"message": "User not found"}), 404
 
     if not isinstance(data["action"], str) or not data["action"].strip():
@@ -180,10 +197,12 @@ def search_logs():
 
     user_id = filters.get("user") or filters.get("user_id")
     if user_id:
-        if not user_id.isdigit() or int(user_id) <= 0:
+        try:
+            user_id = parse_user_id(user_id)
+        except ValueError:
             return jsonify({"message": "Invalid user ID"}), 400
         query += " AND user_id = ?"
-        parameters.append(int(user_id))
+        parameters.append(user_id)
 
     if "date" in filters:
         query += " AND timestamp LIKE ?"
@@ -218,7 +237,7 @@ def search_logs():
 @role_required(["Security Administrator", "Auditor"], SERVICE_NAME)
 def get_logs_by_user(user_id):
     """Return all security activities performed by a specific user."""
-    if not user_exists(user_id):
+    if user_id > 2**63 - 1 or not user_exists(user_id):
         return jsonify({"message": "User not found"}), 404
 
     conn = get_db_connection()
@@ -247,6 +266,8 @@ def get_logs_by_user(user_id):
 )
 def get_log(log_id):
     """Retrieve a specific audit record by ID."""
+    if log_id > 2**63 - 1:
+        return jsonify({"message": "Log not found"}), 404
     conn = get_db_connection()
     log = conn.execute(
         "SELECT * FROM logs WHERE log_id = ?",
@@ -267,6 +288,8 @@ def get_log(log_id):
 @role_required(["Security Administrator"], SERVICE_NAME)
 def delete_log(log_id):
     """Delete an audit record. Only Security Administrators may delete logs."""
+    if log_id > 2**63 - 1:
+        return jsonify({"message": "Log not found"}), 404
     conn = get_db_connection()
     log = conn.execute(
         "SELECT * FROM logs WHERE log_id = ?",

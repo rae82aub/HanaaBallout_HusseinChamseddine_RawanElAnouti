@@ -1,6 +1,13 @@
+-r requirements.txt
+
+# Build tools
 pybuilder==0.13.25
+
+# Testing and coverage
 pytest==9.2.0
-coverage==7.18.0
-line_profiler==5.1.0
-memory-profiler==0.61.0
 pytest-cov==7.1.0
+coverage==7.18.0
+
+# Performance profiling
+line_profiler==5.1.0
+memory_profiler==0.61.0

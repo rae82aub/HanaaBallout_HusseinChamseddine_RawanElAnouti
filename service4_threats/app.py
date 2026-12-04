@@ -3,6 +3,7 @@ import re
 import sqlite3
 import ipaddress
 import sys
+from contextlib import closing
 from pathlib import Path
 
 from flask import Flask, g, request, jsonify
@@ -10,11 +11,14 @@ from flask_jwt_extended import JWTManager
 from dotenv import load_dotenv
 
 from database import get_db_connection, init_db
+from rate_limit import RateLimiter, throttle
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 sys.path.append(str(PROJECT_DIR))
 
 from common import PREFIX, role_required, write_audit_log
+
+from service_errors import register_error_handlers
 
 load_dotenv(PROJECT_DIR / ".env")
 
@@ -25,6 +29,14 @@ if not app.config["JWT_SECRET_KEY"]:
     raise RuntimeError("JWT_SECRET_KEY is missing from .env")
 
 jwt = JWTManager(app)
+register_error_handlers(app, jwt)
+app.config.update(
+    THREAT_RATE_LIMIT=int(os.environ.get("THREAT_RATE_LIMIT", "60")),
+    THREAT_RATE_WINDOW_SECONDS=int(os.environ.get("THREAT_RATE_WINDOW_SECONDS", "60")),
+)
+if min(app.config["THREAT_RATE_LIMIT"], app.config["THREAT_RATE_WINDOW_SECONDS"]) <= 0:
+    raise ValueError("Threat rate limit and window must be positive integers")
+app.extensions["threat_rate_limiter"] = RateLimiter()
 init_db()
 
 VALID_TYPES = [
@@ -80,6 +92,7 @@ def home():
 
 @app.route(f"{PREFIX}/threats", methods=["POST"])
 @role_required(["Security Administrator"], SERVICE_NAME)
+@throttle
 def add_threat():
     """Add a threat indicator after validating type, value, and severity.
     Accessible only to Security Administrators.
@@ -178,16 +191,16 @@ def get_all_threats():
     """Retrieve all threat intelligence records.
     Accessible to Security Administrators, Security Analysts, and Auditors.
     """
-    conn = get_db_connection()
-    threats = conn.execute(
-        "SELECT * FROM threats ORDER BY threat_id"
-    ).fetchall()
-    conn.close()
+    with closing(get_db_connection()) as conn:
+        conn.row_factory = None
+        cursor = conn.execute("SELECT * FROM threats ORDER BY threat_id")
+        columns = [column[0] for column in cursor.description]
+        threats = [dict(zip(columns, row)) for row in cursor]
 
     return jsonify({
         "message": "Threats retrieved successfully",
         "count": len(threats),
-        "threats": [dict(threat) for threat in threats]
+        "threats": threats
     }), 200
 
 
@@ -196,6 +209,7 @@ def get_all_threats():
     ["Security Administrator", "Security Analyst"],
     SERVICE_NAME
 )
+@throttle
 def search_threats():
     """Search threats by type, value, severity, or source.
     Accessible to Security Administrators and Security Analysts.
@@ -259,6 +273,8 @@ def get_threat(threat_id):
     """Retrieve a threat indicator by ID.
     Accessible to Security Administrators, Security Analysts, and Auditors.
     """
+    if threat_id > 2**63 - 1:
+        return jsonify({"message": "Threat not found"}), 404
     conn = get_db_connection()
     threat = conn.execute(
         "SELECT * FROM threats WHERE threat_id = ?",
@@ -281,6 +297,8 @@ def update_threat(threat_id):
     """Update description, severity, or source for an existing threat.
     Accessible only to Security Administrators.
     """
+    if threat_id > 2**63 - 1:
+        return jsonify({"message": "Threat not found"}), 404
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict) or not data:
@@ -361,6 +379,8 @@ def delete_threat(threat_id):
     """Delete a threat indicator by ID.
     Accessible only to Security Administrators.
     """
+    if threat_id > 2**63 - 1:
+        return jsonify({"message": "Threat not found"}), 404
     conn = get_db_connection()
     threat = conn.execute(
         "SELECT * FROM threats WHERE threat_id = ?",

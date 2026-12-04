@@ -1,0 +1,103 @@
+name: eece435l-sprint2
+
+x-shared-env: &shared-env
+  JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY to a shared value}
+  USERS_DB_PATH: /data/users/database.db
+  THREATS_DB_PATH: /data/threats/database.db
+  AUDIT_DB_PATH: /data/logs/database.db
+
+x-dependency: &dependency
+  image: eece435l-sprint2-dependencies:local
+  build:
+    context: .
+    dockerfile: deploy/Dependencies.Dockerfile
+  environment: *shared-env
+
+x-health: &health
+  interval: 3s
+  timeout: 2s
+  retries: 10
+
+services:
+  users:
+    <<: *dependency
+    working_dir: /app/service1_users
+    command: [flask, --app, app, run, --host=0.0.0.0, --port=5000]
+    ports: ["127.0.0.1:${USERS_HOST_PORT:-5000}:5000"]
+    volumes: [users_data:/data/users]
+    healthcheck:
+      <<: *health
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:5000/', timeout=1)"]
+
+  assets:
+    <<: *dependency
+    working_dir: /app/service2_assets
+    command: [flask, --app, app, run, --host=0.0.0.0, --port=5001]
+    depends_on:
+      users: {condition: service_healthy}
+    volumes: [users_data:/data/users, assets_data:/data/assets]
+
+  incidents:
+    <<: *dependency
+    working_dir: /app/service3_incidents
+    command: [flask, --app, app, run, --host=0.0.0.0, --port=5003]
+    depends_on:
+      users: {condition: service_healthy}
+    volumes: [users_data:/data/users, incidents_data:/data/incidents, logs_data:/data/logs]
+
+  vulnerabilities:
+    <<: *dependency
+    working_dir: /app/Service7_vulnerabilities
+    command: [flask, --app, app, run, --host=0.0.0.0, --port=5002]
+    depends_on:
+      users: {condition: service_healthy}
+    volumes: [users_data:/data/users, vulnerabilities_data:/data/vulnerabilities]
+
+  threats:
+    build:
+      context: .
+      dockerfile: service4_threats/Dockerfile
+    environment:
+      <<: *shared-env
+      THREAT_RATE_LIMIT: ${THREAT_RATE_LIMIT:-60}
+      THREAT_RATE_WINDOW_SECONDS: ${THREAT_RATE_WINDOW_SECONDS:-60}
+    ports: ["127.0.0.1:${THREATS_HOST_PORT:-5004}:5004"]
+    depends_on:
+      users: {condition: service_healthy}
+    volumes: [users_data:/data/users, threats_data:/data/threats, logs_data:/data/logs]
+
+  logs:
+    build:
+      context: .
+      dockerfile: service5_logs/Dockerfile
+    environment: *shared-env
+    ports: ["127.0.0.1:${LOGS_HOST_PORT:-5005}:5005"]
+    depends_on:
+      users: {condition: service_healthy}
+    volumes: [users_data:/data/users, logs_data:/data/logs]
+
+  reports:
+    build:
+      context: .
+      dockerfile: service6_reports/Dockerfile
+    environment:
+      <<: *shared-env
+      USERS_API: http://users:5000/Hanaa-Ballout/users
+      ASSETS_API: http://assets:5001/Hanaa-Ballout/assets
+      INCIDENTS_API: http://incidents:5003/Rawan-El-Anouti/incidents
+      VULNERABILITIES_API: http://vulnerabilities:5002/Hanaa-Ballout/vulnerabilities
+      REPORT_SQLITE_FALLBACK: "0"
+      REPORT_FAILURE_THRESHOLD: ${REPORT_FAILURE_THRESHOLD:-3}
+      REPORT_RECOVERY_SECONDS: ${REPORT_RECOVERY_SECONDS:-15}
+      REPORT_TIMEOUT_SECONDS: ${REPORT_TIMEOUT_SECONDS:-5}
+    ports: ["127.0.0.1:${REPORTS_HOST_PORT:-5006}:5006"]
+    depends_on: [users, assets, incidents, vulnerabilities, threats, logs]
+    volumes: [users_data:/data/users, threats_data:/data/threats, logs_data:/data/logs]
+
+volumes:
+  users_data:
+  assets_data:
+  incidents_data:
+  vulnerabilities_data:
+  threats_data:
+  logs_data:
