@@ -13,7 +13,14 @@ from common import write_audit_log
 
 app = Flask(__name__)
 
-app.config["JWT_SECRET_KEY"] = os.environ.get("JWT_SECRET_KEY")
+jwt_secret = os.environ.get("JWT_SECRET_KEY")
+
+if not jwt_secret or not jwt_secret.strip():
+    raise RuntimeError(
+        "JWT_SECRET_KEY is required. Configure it using an environment variable."
+    )
+
+app.config["JWT_SECRET_KEY"] = jwt_secret
 jwt = JWTManager(app)
 
 create_tables()
@@ -103,7 +110,43 @@ def playbook_to_dict(playbook, actions=None):
         result["response_actions"] = actions
     return result
 
+@app.route("/health", methods=["GET"])
+def health():
+    return jsonify({
+        "status": "healthy",
+        "service": "Security Playbooks and Response Automation",
+        "implemented_by": "Rawan El Anouti"
+    }), 200
 
+
+@app.route("/ready", methods=["GET"])
+def ready():
+    try:
+        with get_connection() as conn:
+            conn.execute("SELECT 1 FROM playbooks LIMIT 1").fetchall()
+            conn.execute("SELECT 1 FROM response_actions LIMIT 1").fetchall()
+
+        with get_users_connection() as conn:
+            conn.execute("SELECT 1 FROM users LIMIT 1").fetchall()
+
+        return jsonify({
+            "status": "ready",
+            "service": "Security Playbooks and Response Automation",
+            "dependencies": {
+                "playbooks_database": "available",
+                "users_database": "available"
+            },
+            "implemented_by": "Rawan El Anouti"
+        }), 200
+
+    except Exception:
+        return jsonify({
+            "status": "not_ready",
+            "service": "Security Playbooks and Response Automation",
+            "message": "A required database is unavailable",
+            "implemented_by": "Rawan El Anouti"
+        }), 503
+    
 @app.route("/", methods=["GET"])
 def home():
     return ok({

@@ -376,3 +376,28 @@ def test_employee_cannot_delete_playbook(
         headers=employee_headers
     )
     assert response.status_code == 403
+
+from unittest.mock import patch
+
+
+def test_health_endpoint(client):
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.get_json()["status"] == "healthy"
+
+
+def test_readiness_success(client):
+    response = client.get("/ready")
+    assert response.status_code == 200
+    assert response.get_json()["status"] == "ready"
+
+
+def test_readiness_database_failure(client):
+    with patch(
+        "app.get_users_connection",
+        side_effect=OSError("Simulated database failure")
+    ):
+        response = client.get("/ready")
+
+    assert response.status_code == 503
+    assert response.get_json()["status"] == "not_ready"

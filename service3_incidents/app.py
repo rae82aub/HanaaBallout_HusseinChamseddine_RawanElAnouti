@@ -13,7 +13,14 @@ from common import write_audit_log
 
 app = Flask(__name__)
 
-app.config["JWT_SECRET_KEY"] = os.environ.get("JWT_SECRET_KEY")
+jwt_secret = os.environ.get("JWT_SECRET_KEY")
+
+if not jwt_secret or not jwt_secret.strip():
+    raise RuntimeError(
+        "JWT_SECRET_KEY is required. Configure it using an environment variable."
+    )
+
+app.config["JWT_SECRET_KEY"] = jwt_secret
 jwt = JWTManager(app)
 
 create_tables()
@@ -145,7 +152,42 @@ def notify_analyst_assignment(analyst_id, incident_id, title):
     except requests.RequestException:
         pass
 
+@app.route("/health", methods=["GET"])
+def health():
+    return jsonify({
+        "status": "healthy",
+        "service": "Incident Management",
+        "implemented_by": "Rawan El Anouti"
+    }), 200
 
+
+@app.route("/ready", methods=["GET"])
+def ready():
+    try:
+        with get_connection() as conn:
+            conn.execute("SELECT 1").fetchone()
+
+        with get_users_connection() as conn:
+            conn.execute("SELECT 1 FROM users LIMIT 1").fetchall()
+
+        return jsonify({
+            "status": "ready",
+            "service": "Incident Management",
+            "dependencies": {
+                "incidents_database": "available",
+                "users_database": "available"
+            },
+            "implemented_by": "Rawan El Anouti"
+        }), 200
+
+    except Exception:
+        return jsonify({
+            "status": "not_ready",
+            "service": "Incident Management",
+            "message": "A required database is unavailable",
+            "implemented_by": "Rawan El Anouti"
+        }), 503
+    
 @app.route("/", methods=["GET"])
 def home():
     return ok({
