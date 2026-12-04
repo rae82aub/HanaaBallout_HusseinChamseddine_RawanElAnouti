@@ -1,5 +1,6 @@
 -r requirements.txt
-pybuilder==0.13.25
+pybuilder==0.13.22; python_version < "3.11"
+pybuilder==0.13.25; python_version >= "3.11"
 pytest>=8.3,<10
 pytest-cov>=6,<8
 line_profiler>=4,<6

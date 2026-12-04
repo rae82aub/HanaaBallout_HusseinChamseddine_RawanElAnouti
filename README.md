@@ -590,3 +590,73 @@ Complete end-to-end testing of every service in the merged project has not yet b
 **Rawan El Anouti:** Developed incident management, notification and alert management, and security playbooks and response automation.
 
 All three team members contributed to the backend implementation and GitHub collaboration.
+
+## Sprint II for Services 4, 5 and 6
+
+Hussein Chamseddine owns Threat Intelligence, Security Audit Logging and Security Reports. Their normal Python launch paths remain the same. Sprint II adds build automation, regression tests, container deployment, profiling, consistent HTTP errors, threat quotas, log indexes and report circuit breakers.
+
+### Build and test
+
+Use Python 3.10 or later. The recorded build and profile measurements used Python 3.12. From the repository root, run the following to use the existing `.venv`.
+
+```bash
+for service in service4_threats service5_logs service6_reports; do
+  make -C "$service" install
+  make -C "$service" clean build package test
+done
+.venv/bin/python -m pytest
+```
+
+`install` loads runtime and development tools. `clean` removes generated target files and the local Pytest cache. `build` invokes the PyBuilder source validation task. `package` invokes validation and generates a service-specific source archive under `target/`, with the original service layout, shared modules and its runtime requirements. Inspect an archive with `tar -tzf target/<name>.tar.gz` from the service directory. `test` runs that service's Pytest suite with the repository configuration. The APP/JWT fixtures seed temporary databases and leave demonstration data untouched.
+
+### Colima and Compose
+
+Start the existing Colima profile, then run the following from the repository root. Set `JWT_SECRET_KEY` in your shell or local `.env` to a single shared value. The example uses an isolated Compose project. With Sprint I services already on the default host ports, set the four host-port overrides before starting.
+
+```bash
+colima start
+export USERS_HOST_PORT=15000 THREATS_HOST_PORT=15004
+export LOGS_HOST_PORT=15005 REPORTS_HOST_PORT=15006
+docker --context colima compose -f compose.sprint2.yml up -d --build
+docker --context colima compose -f compose.sprint2.yml ps
+docker --context colima compose -f compose.sprint2.yml logs --tail=30
+```
+
+The in-container ports are 5000 for users, 5004 for threats, 5005 for logs and 5006 for reports. Without overrides the same ports are published to host loopback. The report service connects to Users, Assets, Incidents and Vulnerabilities by Compose DNS. Named volumes persist Users, Threats and Audit Logs across stops and recreation. Each data-owning dependency also has its own database volume. The dependency image preserves the teammate modules' existing SQLite paths with symlinks. To bootstrap a disposable administrator, run `docker --context colima compose -f compose.sprint2.yml exec users python database.py`, then exchange that account's credentials for a token at `POST /Hanaa-Ballout/users/login`.
+
+Stop, start or recreate owned services with the same Compose file. A regular `down` retains volumes. To check persistence, create a threat, confirm the audit log for that write, recreate threats and logs with `up -d --no-deps --force-recreate threats logs`, and retrieve both records again. Docker Desktop is unnecessary for this workflow.
+
+### Configuration and API behavior
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `THREATS_DB_PATH` | `service4_threats/database.db` | Threat store, with relative default resolved from the repository. |
+| `AUDIT_DB_PATH` | `service5_logs/database.db` | Audit store used by the audit service, shared audit writer and activity report. |
+| `THREAT_RATE_LIMIT` | 60 | Requests allowed per authenticated user, per selected endpoint, in each window. |
+| `THREAT_RATE_WINDOW_SECONDS` | 60 | Fixed rate-limit window duration. |
+| `REPORT_FAILURE_THRESHOLD` | 3 | Consecutive upstream failures required to open an individual circuit. |
+| `REPORT_TIMEOUT_SECONDS` | 5 | HTTP client connect/read timeout applied to upstream calls. |
+| `REPORT_RECOVERY_SECONDS` | 15 | Open-state interval before one recovery probe may run. |
+| `REPORT_SQLITE_FALLBACK` | 1 locally, 0 in Compose | Allow reports to use an existing local SQLite source after an upstream failure. |
+
+Protected endpoints respond with 401 for missing, invalid or expired JWTs and 403 for disallowed roles or inactive accounts. Invalid inputs return 400, absent resources or routes return 404, and duplicate threat indicators return 409. Unexpected failures return a generic 500 with diagnostic details logged on the server. Temporary required dependency failures and SQLite lock or open failures return 503. A successful report using an enabled SQLite fallback includes `X-Report-Data-Source: sqlite-fallback`. A missing fallback source returns 503. The activity and threat reports accept an optional `limit` of 1 to 100 for top actions and recent threats, respectively.
+
+The threat quota applies to creation and search and returns 429 with `Retry-After`. The report breaker maintains a separate circuit per upstream URL, opens after the threshold, and admits one half-open request before either reopening or resuming normal traffic. Both controls maintain state per process. Multiple replicas require a coordinated quota implementation if a single global rate limit is needed.
+
+### Postman execution
+
+Import Hussein's collection from `postman/`. Set `access_token`, `employee_token` and, for the expiry case, `expired_token` in a private environment. Set `threats_url`, `logs_url` and `reports_url` to match the host ports. Run the three Sprint II status folders and the Threat conflict check. Select controlled demonstration requests individually.
+
+Use a disposable Compose project for fault evidence. For a 500, temporarily rename the `threats` or `logs` table in its isolated database and run the corresponding request, then restore the table name immediately. For a storage 503, hold an exclusive SQLite transaction on the disposable store while requesting its list, then roll back the transaction. For the report dependency 503 and breaker transitions, configure a short timeout and recovery period, pause the Assets container, exceed the failure threshold, and then unpause it. After the recovery interval, send one request and inspect the reports container logs for the half-open and closed transitions. For rate-limit evidence, set a short window and a limit of two, then run three searches within one window and repeat after that window ends. The collection contains the matching expected responses.
+
+### Reproduce measurements
+
+```bash
+.venv/bin/python benchmarks/profile_service.py 4 /tmp/eece435l-profile/service4
+.venv/bin/python benchmarks/profile_service.py 5 /tmp/eece435l-profile/service5
+.venv/bin/python benchmarks/profile_service.py 6 /tmp/eece435l-profile/service6
+.venv/bin/python -m pytest service6_reports/tests --cov=service6_reports --cov-report=term-missing
+.venv/bin/python benchmarks/log_indexes.py /tmp/eece435l-profile/index-benchmark.json
+```
+
+The baseline profiling code is available at commit `4264d91`. The matching optimized run was collected from the changes in `0b78a2d` before indexes, throttling and the circuit breaker were applied. Each timed request verifies its result count. The index benchmark seeds 120,000 disposable logs, drops the two candidate indexes in its temporary database, records scans and timings, calls the production initializer to recreate the indexes, and repeats the identical queries.
