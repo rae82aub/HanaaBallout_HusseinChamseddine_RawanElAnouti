@@ -496,5 +496,15 @@ def delete_notification(notification_id):
     })
 
 
+
+
+@app.errorhandler(500)
+def handle_internal_server_error(error):
+    """Return a safe response for unexpected server errors."""
+    return {
+        "error": "Internal Server Error",
+        "message": "An unexpected server error occurred."
+    }, 500
+
 if __name__ == "__main__":
     app.run(debug=True, port=5008)

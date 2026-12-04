@@ -353,3 +353,37 @@ def test_readiness_database_failure(client):
 
     assert response.status_code == 503
     assert response.get_json()["status"] == "not_ready"
+
+
+
+def test_internal_server_error_returns_safe_json(client):
+    """Test a real HTTP 500 response without exposing internal details."""
+    from unittest.mock import patch
+
+    app = client.application
+
+    def raise_unexpected_error(*args, **kwargs):
+        raise RuntimeError("SECRET_DATABASE_DETAIL")
+
+    # Replace an existing view temporarily, rather than registering
+    # a new route after Flask has started handling requests.
+    endpoint = next(
+        rule.endpoint
+        for rule in app.url_map.iter_rules()
+        if rule.rule == "/health"
+    )
+
+    with patch.dict(app.config, {
+        "TESTING": False,
+        "PROPAGATE_EXCEPTIONS": False,
+    }):
+        with patch.dict(
+            app.view_functions,
+            {endpoint: raise_unexpected_error},
+        ):
+            response = client.get("/health")
+
+    assert response.status_code == 500
+    assert response.is_json
+    assert response.get_json()["error"] == "Internal Server Error"
+    assert b"SECRET_DATABASE_DETAIL" not in response.data
