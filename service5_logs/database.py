@@ -38,6 +38,8 @@ def init_db():
         )
     """)
 
+    conn.execute("CREATE INDEX IF NOT EXISTS logs_user_id_idx ON logs (user_id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS logs_severity_idx ON logs (severity)")
     conn.commit()
     conn.close()
 
