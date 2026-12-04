@@ -1,0 +1,311 @@
+Filename: C:\Users\HP\Desktop\SecurityProject-Hanaa Ballout\service1_users\app.py
+
+Line #    Mem usage    Increment  Occurrences   Line Contents
+=============================================================
+    35     57.3 MiB    114.2 MiB          13   @app.route("/Hanaa-Ballout/users/register", methods=["POST"])
+    36                                         def register_user():
+    37                                             """Register a user after validating their details and password.
+    38                                             Public registration is restricted to Regular Employees; active
+    39                                             Security Administrators can assign any supported role."""
+    40     57.4 MiB      0.0 MiB          13       data = request.get_json(silent=True)
+    41                                         
+    42     57.4 MiB      0.0 MiB          13       if not isinstance(data, dict):
+    43                                                 return jsonify({"message": "A JSON object is required"}), 400
+    44                                         
+    45     57.4 MiB      0.0 MiB          13       required_fields = [
+    46                                                 "full_name", "username", "email",
+    47                                                 "password", "department", "role"
+    48                                             ]
+    49                                         
+    50     57.4 MiB      0.0 MiB          87       for field in required_fields:
+    51     57.4 MiB      0.0 MiB          75           if not isinstance(data.get(field), str) or not data[field].strip():
+    52     57.2 MiB      0.0 MiB           1               return jsonify({"message": f"{field} is required"}), 400
+    53                                         
+    54     57.4 MiB      0.0 MiB          12       valid_roles = [
+    55                                                 "Security Administrator",
+    56                                                 "Security Analyst",
+    57                                                 "Regular Employee",
+    58                                                 "Auditor"
+    59                                             ]
+    60                                         
+    61     57.4 MiB      0.0 MiB          12       role = data["role"]
+    62                                         
+    63     57.4 MiB      0.0 MiB          12       if role not in valid_roles:
+    64     57.3 MiB      0.0 MiB           1           return jsonify({"message": "Invalid role"}), 400
+    65                                         
+    66     57.4 MiB      0.0 MiB          11       verify_jwt_in_request(optional=True)
+    67     57.4 MiB      0.0 MiB          11       current_user_id = get_jwt_identity()
+    68                                         
+    69     57.4 MiB      0.0 MiB          11       if current_user_id is None:
+    70     57.4 MiB      0.0 MiB          11           if role != "Regular Employee":
+    71     57.3 MiB      0.0 MiB           3               return jsonify({
+    72     57.3 MiB      0.0 MiB           1                   "message": "Only a Security Administrator can assign this role"
+    73     57.3 MiB      0.0 MiB           1               }), 403
+    74                                             else:
+    75                                                 connection = get_connection()
+    76                                                 current_user = connection.execute(
+    77                                                     "SELECT role, account_status FROM users WHERE user_id = ?",
+    78                                                     (current_user_id,)
+    79                                                 ).fetchone()
+    80                                                 connection.close()
+    81                                         
+    82                                                 if not current_user or current_user["account_status"] != "Active":
+    83                                                     return jsonify({"message": "Account not active or not found"}), 403
+    84                                         
+    85                                                 if current_user["role"] == "Security Administrator":
+    86                                                     pass
+    87                                                 elif current_user["role"] == "Regular Employee":
+    88                                                     if role != "Regular Employee":
+    89                                                         return jsonify({
+    90                                                             "message": "Permission denied"
+    91                                                         }), 403
+    92                                                 else:
+    93                                                     return jsonify({"message": "Permission denied"}), 403
+    94                                         
+    95     57.4 MiB      0.0 MiB          10       email = data["email"].strip().lower()
+    96     57.4 MiB      0.0 MiB          10       username = data["username"].strip()
+    97                                         
+    98     57.4 MiB      0.0 MiB          10       if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+    99     57.2 MiB      0.0 MiB           1           return jsonify({"message": "Invalid email format"}), 400
+   100                                         
+   101     57.4 MiB      0.0 MiB           9       if len(data["password"]) < 8:
+   102     57.2 MiB      0.0 MiB           3           return jsonify({
+   103     57.2 MiB      0.0 MiB           1               "message": "Password must contain at least 8 characters"
+   104     57.2 MiB      0.0 MiB           1           }), 400
+   105     57.4 MiB    457.9 MiB           8       connection = get_connection()
+   106                                         
+   107     57.4 MiB      0.0 MiB           8       try:
+   108     57.4 MiB      0.0 MiB          24           existing_user = connection.execute(
+   109     57.4 MiB      0.0 MiB           8               """
+   110                                                     SELECT 1 FROM users
+   111                                                     WHERE username = ? OR email = ?
+   112                                                     LIMIT 1
+   113                                                     """,
+   114     57.4 MiB      0.0 MiB           8               (username, email)
+   115     57.4 MiB      0.0 MiB           8           ).fetchone()
+   116                                             finally:
+   117     57.4 MiB      0.0 MiB           8           connection.close()
+   118                                         
+   119     57.4 MiB      0.0 MiB           8       if existing_user:
+   120     57.3 MiB      0.0 MiB           6           return jsonify({
+   121     57.3 MiB      0.0 MiB           2               "message": "Username or email already exists"
+   122     57.3 MiB      0.0 MiB           2           }), 409
+   123                                         
+   124     57.4 MiB      0.1 MiB           6       password_hash = generate_password_hash(data["password"])
+   125                                         
+   126     57.4 MiB    343.4 MiB           6       connection = get_connection()
+   127                                         
+   128     57.4 MiB      0.0 MiB           6       try:
+   129     57.4 MiB      0.0 MiB           6           cursor = connection.cursor()
+   130     57.4 MiB      0.3 MiB          12           cursor.execute("""
+   131                                                     INSERT INTO users
+   132                                                     (full_name, username, email, password_hash, department, role)
+   133                                                     VALUES (?, ?, ?, ?, ?, ?)
+   134     57.4 MiB      0.0 MiB           6           """, (
+   135     57.4 MiB      0.0 MiB           6               data["full_name"].strip(),
+   136     57.4 MiB      0.0 MiB           6               username,
+   137     57.4 MiB      0.0 MiB           6               email,
+   138     57.4 MiB      0.0 MiB           6               password_hash,
+   139     57.4 MiB      0.0 MiB           6               data["department"].strip(),
+   140     57.4 MiB      0.0 MiB           6               role
+   141                                                 ))
+   142                                         
+   143     57.4 MiB      0.0 MiB           6           connection.commit()
+   144                                         
+   145     57.4 MiB      0.0 MiB          18           return jsonify({
+   146     57.4 MiB      0.0 MiB           6               "message": "User registered successfully",
+   147     57.4 MiB      0.0 MiB           6               "user_id": cursor.lastrowid
+   148     57.4 MiB      0.0 MiB           6           }), 201
+   149                                         
+   150                                             except sqlite3.IntegrityError:
+   151                                                 return jsonify({
+   152                                                     "message": "Username or email already exists"
+   153                                                 }), 409
+   154                                         
+   155                                             finally:
+   156     57.4 MiB      0.0 MiB           6           connection.close()
+
+
+Filename: C:\Users\HP\Desktop\SecurityProject-Hanaa Ballout\service1_users\app.py
+
+Line #    Mem usage    Increment  Occurrences   Line Contents
+=============================================================
+   158     57.4 MiB    114.7 MiB           4   @app.route("/Hanaa-Ballout/users/login", methods=["POST"])
+   159                                         def login_user():
+   160                                             """authenticate a user by username or email and password.
+   161                                             Only active accounts can log in; successful login updates the
+   162                                             last-login timestamp and returns a JWT access token."""
+   163     57.4 MiB      0.0 MiB           4       data = request.get_json(silent=True)
+   164                                         
+   165     57.4 MiB      0.0 MiB           4       if not isinstance(data, dict):
+   166                                                 return jsonify({"message": "A JSON object is required"}), 400
+   167                                         
+   168     57.4 MiB      0.0 MiB           4       username = data.get("username")
+   169     57.4 MiB      0.0 MiB           4       email = data.get("email")
+   170     57.4 MiB      0.0 MiB           4       password = data.get("password")
+   171                                         
+   172     57.4 MiB      0.0 MiB           4       if not isinstance(password, str) or not password:
+   173     57.4 MiB      0.0 MiB           3           return jsonify({
+   174     57.4 MiB      0.0 MiB           1               "message": "Username/email and password are required"
+   175     57.4 MiB      0.0 MiB           1           }), 400
+   176                                         
+   177                                             if not (
+   178     57.4 MiB      0.0 MiB           3           isinstance(username, str) and username.strip()
+   179                                                 or isinstance(email, str) and email.strip()
+   180                                             ):
+   181                                                 return jsonify({
+   182                                                     "message": "Username/email and password are required"
+   183                                                 }), 400
+   184                                         
+   185     57.4 MiB    172.0 MiB           3       connection = get_connection()
+   186     57.4 MiB      0.0 MiB           3       cursor = connection.cursor()
+   187                                         
+   188     57.4 MiB      0.0 MiB           6       cursor.execute("""
+   189                                                 SELECT * FROM users
+   190                                                 WHERE username = ? OR email = ?
+   191     57.4 MiB      0.0 MiB           3       """, (username, email))
+   192                                         
+   193     57.4 MiB      0.0 MiB           3       user = cursor.fetchone()
+   194                                         
+   195     57.4 MiB      0.0 MiB           3       if not user or not check_password_hash(user["password_hash"], password):
+   196     57.4 MiB      0.0 MiB           2           connection.close()
+   197     57.4 MiB      0.0 MiB           2           return jsonify({"message": "Invalid credentials"}), 401
+   198                                         
+   199     57.3 MiB      0.0 MiB           1       if user["account_status"] != "Active":
+   200                                                 connection.close()
+   201                                                 return jsonify({"message": "Account is not active"}), 403
+   202                                         
+   203     57.3 MiB      0.0 MiB           2       cursor.execute("""
+   204                                                 UPDATE users
+   205                                                 SET last_login_date = CURRENT_TIMESTAMP
+   206                                                 WHERE user_id = ?
+   207     57.3 MiB      0.0 MiB           1       """, (user["user_id"],))
+   208                                         
+   209     57.3 MiB      0.0 MiB           1       connection.commit()
+   210                                         
+   211     57.3 MiB      0.0 MiB           2       access_token = create_access_token(
+   212     57.3 MiB      0.0 MiB           1           identity=str(user["user_id"])
+   213                                             )
+   214                                         
+   215     57.3 MiB      0.0 MiB           1       connection.close()
+   216                                         
+   217     57.3 MiB      0.0 MiB           3       return jsonify({
+   218     57.3 MiB      0.0 MiB           1           "message": "Login successful",
+   219     57.3 MiB      0.0 MiB           1           "user_id": user["user_id"],
+   220     57.3 MiB      0.0 MiB           1           "username": user["username"],
+   221     57.3 MiB      0.0 MiB           1           "role": user["role"],
+   222     57.3 MiB      0.0 MiB           1           "access_token": access_token
+   223     57.3 MiB      0.0 MiB           1       }), 200
+
+
+Filename: C:\Users\HP\Desktop\SecurityProject-Hanaa Ballout\service1_users\app.py
+
+Line #    Mem usage    Increment  Occurrences   Line Contents
+=============================================================
+   355     57.8 MiB     57.8 MiB           1   @app.route("/Hanaa-Ballout/users", methods=["GET"])
+   356                                         @jwt_required()
+   357                                         def get_all_users():
+   358                                             """retrieve all users without exposing password hashes.
+   359                                             Access is limited to active Security Administrators and Auditors."""
+   360     57.8 MiB      0.0 MiB           1       current_user_id = int(get_jwt_identity())
+   361                                         
+   362     57.8 MiB     57.8 MiB           1       connection = get_connection()
+   363     57.8 MiB      0.0 MiB           1       cursor = connection.cursor()
+   364                                         
+   365     57.8 MiB      0.0 MiB           2       cursor.execute(
+   366     57.8 MiB      0.0 MiB           1           "SELECT role, account_status FROM users WHERE user_id = ?",
+   367     57.8 MiB      0.0 MiB           1           (current_user_id,)
+   368                                             )
+   369     57.8 MiB      0.0 MiB           1       current_user = cursor.fetchone()
+   370                                         
+   371     57.8 MiB      0.0 MiB           1       if not current_user or current_user["account_status"] != "Active":
+   372                                                 connection.close()
+   373                                                 return jsonify({"message": "Account not active or not found"}), 403
+   374                                         
+   375     57.8 MiB      0.0 MiB           1       if current_user["role"] not in ["Security Administrator", "Auditor"]:
+   376     57.8 MiB      0.0 MiB           1           connection.close()
+   377     57.8 MiB      0.0 MiB           1           return jsonify({"message": "Permission denied"}), 403
+   378                                         
+   379                                             cursor.execute("""
+   380                                                 SELECT user_id, full_name, username, email,
+   381                                                        department, role, account_status,
+   382                                                        created_date, last_login_date
+   383                                                 FROM users
+   384                                             """)
+   385                                         
+   386                                             users = [dict(user) for user in cursor.fetchall()]
+   387                                             connection.close()
+   388                                         
+   389                                             return jsonify(users), 200
+
+
+Filename: C:\Users\HP\Desktop\SecurityProject-Hanaa Ballout\service1_users\app.py
+
+Line #    Mem usage    Increment  Occurrences   Line Contents
+=============================================================
+   391     57.8 MiB    115.3 MiB           2   @app.route("/Hanaa-Ballout/users/<string:username>", methods=["GET"])
+   392                                         @jwt_required()
+   393                                         def get_user_by_username(username):
+   394                                             """Retrieve a user by username without exposing the password hash.
+   395                                             Active Administrators and Auditors can view any user; active
+   396                                             Regular Employees can view only their own account."""
+   397     57.8 MiB      0.0 MiB           2       current_user_id = int(get_jwt_identity())
+   398                                         
+   399     57.8 MiB    115.3 MiB           2       connection = get_connection()
+   400     57.8 MiB      0.0 MiB           2       cursor = connection.cursor()
+   401                                         
+   402                                             
+   403     57.8 MiB      0.0 MiB           4       cursor.execute(
+   404     57.8 MiB      0.0 MiB           2           "SELECT user_id, role, account_status FROM users WHERE user_id = ?",
+   405     57.8 MiB      0.0 MiB           2           (current_user_id,)
+   406                                             )
+   407     57.8 MiB      0.0 MiB           2       current_user = cursor.fetchone()
+   408                                         
+   409     57.8 MiB      0.0 MiB           2       if not current_user or current_user["account_status"] != "Active":
+   410                                                 connection.close()
+   411                                                 return jsonify({"message": "Account not active or not found"}), 403
+   412                                         
+   413     57.8 MiB      0.0 MiB           2       if current_user["role"] == "Security Analyst":
+   414                                                 connection.close()
+   415                                                 return jsonify({"message": "Permission denied"}), 403
+   416                                         
+   417     57.8 MiB      0.0 MiB           4       cursor.execute("""
+   418                                                 SELECT user_id, full_name, username, email,
+   419                                                        department, role, account_status,
+   420                                                        created_date, last_login_date
+   421                                                 FROM users
+   422                                                 WHERE username = ?
+   423     57.8 MiB      0.0 MiB           2       """, (username,))
+   424                                         
+   425     57.8 MiB      0.0 MiB           2       user = cursor.fetchone()
+   426                                         
+   427     57.8 MiB      0.0 MiB           2       if not user:
+   428     57.8 MiB      0.0 MiB           1           connection.close()
+   429     57.8 MiB      0.0 MiB           1           return jsonify({"message": "User not found"}), 404
+   430                                         
+   431     57.5 MiB      0.0 MiB           1       if current_user["role"] == "Regular Employee":
+   432     57.5 MiB      0.0 MiB           1           if current_user_id != user["user_id"]:
+   433                                                     connection.close()
+   434                                                     return jsonify({"message": "Permission denied"}), 403
+   435                                         
+   436     57.5 MiB      0.0 MiB           1       result = dict(user)
+   437     57.5 MiB      0.0 MiB           1       connection.close()
+   438                                         
+   439     57.5 MiB      0.0 MiB           1       return jsonify(result), 200
+
+
+Filename: C:\Users\HP\Desktop\SecurityProject-Hanaa Ballout\service1_users\database.py
+
+Line #    Mem usage    Increment  Occurrences   Line Contents
+=============================================================
+    15     57.9 MiB   1319.4 MiB          24   def get_connection():
+    16                                             """
+    17                                             create a connection to the SQLite database.
+    18                                             Enable foreign key constraints and dictionary-like row access.
+    19                                             """
+    20     57.9 MiB      0.0 MiB          24       connection = sqlite3.connect(DB_PATH)
+    21     57.9 MiB      0.0 MiB          24       connection.row_factory = sqlite3.Row
+    22     57.9 MiB      0.0 MiB          24       connection.execute("PRAGMA foreign_keys = ON")
+    23     57.9 MiB      0.0 MiB          24       return connection
+
+

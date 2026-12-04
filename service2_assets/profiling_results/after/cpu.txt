@@ -1,0 +1,68 @@
+         81140 function calls (80590 primitive calls) in 0.159 seconds
+
+   Ordered by: cumulative time
+   List reduced from 753 to 25 due to restriction <25>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+       24    0.000    0.000    0.155    0.006 runner.py:173(pytest_runtest_call)
+       24    0.000    0.000    0.154    0.006 python.py:1796(runtest)
+       24    0.000    0.000    0.154    0.006 _caller.py:181(__call__)
+       24    0.000    0.000    0.153    0.006 _manager.py:174(_hookexec)
+       24    0.000    0.000    0.153    0.006 _execution.py:89(_multicall)
+       24    0.000    0.000    0.153    0.006 python.py:180(pytest_pyfunc_call)
+       24    0.000    0.000    0.142    0.006 testing.py:204(open)
+       24    0.000    0.000    0.127    0.005 test.py:1062(open)
+       24    0.000    0.000    0.127    0.005 test.py:984(run_wsgi_app)
+       24    0.000    0.000    0.121    0.005 test.py:1230(run_wsgi_app)
+       24    0.000    0.000    0.120    0.005 app.py:1529(__call__)
+       24    0.000    0.000    0.119    0.005 app.py:1479(wsgi_app)
+       24    0.000    0.000    0.112    0.005 app.py:904(full_dispatch_request)
+       24    0.000    0.000    0.110    0.005 app.py:879(dispatch_request)
+       23    0.000    0.000    0.109    0.005 view_decorators.py:165(decorator)
+       12    0.000    0.000    0.059    0.005 test.py:1168(post)
+       34    0.051    0.002    0.053    0.002 {built-in method _sqlite3.connect}
+        9    0.000    0.000    0.048    0.005 test.py:1163(get)
+       11    0.000    0.000    0.037    0.003 app.py:41(add_asset)
+       22    0.000    0.000    0.029    0.001 app.py:26(get_users_connection)
+       12    0.000    0.000    0.025    0.002 database.py:11(get_db_connection)
+        2    0.000    0.000    0.022    0.011 test.py:1173(put)
+        1    0.000    0.000    0.020    0.020 test_assets.py:218(test_delete_asset)
+       23    0.000    0.000    0.020    0.001 view_decorators.py:45(verify_jwt_in_request)
+       23    0.000    0.000    0.019    0.001 view_decorators.py:298(_decode_jwt_from_request)
+
+
+         81140 function calls (80590 primitive calls) in 0.159 seconds
+
+   Ordered by: cumulative time
+   List reduced from 753 to 27 due to restriction <'app\\.py|database\\.py'>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+       24    0.000    0.000    0.120    0.005 app.py:1529(__call__)
+       24    0.000    0.000    0.119    0.005 app.py:1479(wsgi_app)
+       24    0.000    0.000    0.112    0.005 app.py:904(full_dispatch_request)
+       24    0.000    0.000    0.110    0.005 app.py:879(dispatch_request)
+       11    0.000    0.000    0.037    0.003 app.py:41(add_asset)
+       22    0.000    0.000    0.029    0.001 app.py:26(get_users_connection)
+       12    0.000    0.000    0.025    0.002 database.py:11(get_db_connection)
+        4    0.000    0.000    0.016    0.004 app.py:467(get_asset_by_id)
+        2    0.000    0.000    0.016    0.008 app.py:218(update_asset)
+        1    0.000    0.000    0.009    0.009 app.py:369(delete_asset)
+        3    0.000    0.000    0.009    0.003 app.py:518(search_assets)
+       24    0.000    0.000    0.002    0.000 app.py:1407(request_context)
+        1    0.000    0.000    0.002    0.002 app.py:421(get_all_assets)
+       70    0.000    0.000    0.001    0.000 app.py:425(create_url_adapter)
+       24    0.000    0.000    0.001    0.000 app.py:922(finalize_request)
+       47    0.000    0.000    0.001    0.000 app.py:966(ensure_sync)
+       24    0.000    0.000    0.000    0.000 app.py:1298(process_response)
+       32    0.000    0.000    0.000    0.000 app.py:1326(do_teardown_request)
+       24    0.000    0.000    0.000    0.000 app.py:1271(preprocess_request)
+       24    0.000    0.000    0.000    0.000 app.py:1129(make_response)
+       46    0.000    0.000    0.000    0.000 app.py:1386(app_context)
+       54    0.000    0.000    0.000    0.000 app.py:1360(do_teardown_appcontext)
+        1    0.000    0.000    0.000    0.000 app.py:779(handle_user_exception)
+        1    0.000    0.000    0.000    0.000 app.py:33(home)
+       24    0.000    0.000    0.000    0.000 app.py:549(debug)
+        1    0.000    0.000    0.000    0.000 app.py:823(_find_error_handler)
+        4    0.000    0.000    0.000    0.000 app.py:278(<genexpr>)
+
+

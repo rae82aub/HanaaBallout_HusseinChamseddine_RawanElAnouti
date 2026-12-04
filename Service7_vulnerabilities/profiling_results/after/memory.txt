@@ -1,0 +1,308 @@
+Filename: C:\Users\HP\Desktop\SecurityProject-Hanaa Ballout\Service7_vulnerabilities\app.py
+
+Line #    Mem usage    Increment  Occurrences   Line Contents
+=============================================================
+    95     65.3 MiB    772.9 MiB          12   @app.route("/Hanaa-Ballout/vulnerabilities", methods=["POST"])
+    96                                         @role_required(["Security Administrator"])
+    97                                         def add_vulnerability():
+    98                                             """Register a vulnerability after validating its details and confirming
+    99                                             the affected asset exists through the Asset Management API.
+   100                                             Accessible only to Security Administrators.
+   101                                             """
+   102     65.3 MiB     -0.8 MiB          12       data = request.get_json(silent=True)
+   103                                         
+   104     65.3 MiB     -0.9 MiB          12       if not isinstance(data, dict):
+   105                                                 return jsonify({
+   106                                                     "message": "A JSON object is required"
+   107                                                 }), 400
+   108                                         
+   109     65.3 MiB     -0.9 MiB          12       required_fields = [
+   110                                                 "title",
+   111                                                 "description",
+   112                                                 "cve_id",
+   113                                                 "cvss_score",
+   114                                                 "severity_level",
+   115                                                 "asset_id",
+   116                                                 "discovery_source"
+   117                                             ]
+   118                                         
+   119     65.3 MiB     -6.9 MiB          89       for field in required_fields:
+   120     65.3 MiB     -6.0 MiB          78           value = data.get(field)
+   121                                         
+   122     65.3 MiB     -6.0 MiB          78           if value is None or (
+   123     65.3 MiB     -6.0 MiB          77               isinstance(value, str) and not value.strip()
+   124                                                 ):
+   125     63.8 MiB      0.0 MiB           3               return jsonify({
+   126     63.8 MiB      0.0 MiB           1                   "message": f"{field} is required"
+   127     63.8 MiB      0.0 MiB           1               }), 400
+   128                                         
+   129     65.3 MiB     -4.3 MiB          55       for field in [
+   130                                                 "title", "description",
+   131                                                 "cve_id", "discovery_source"
+   132                                             ]:
+   133     65.3 MiB     -3.5 MiB          44           if not isinstance(data[field], str) or not data[field].strip():
+   134                                                     return jsonify({
+   135                                                         "message": f"Invalid {field}"
+   136                                                     }), 400
+   137                                         
+   138     65.3 MiB     -1.7 MiB          22       if not re.fullmatch(
+   139     65.3 MiB     -0.9 MiB          11           r"CVE-\d{4}-\d{4,}",
+   140     65.3 MiB     -0.9 MiB          11           data["cve_id"],
+   141     65.3 MiB     -0.9 MiB          11           re.IGNORECASE
+   142                                             ):
+   143     63.9 MiB      0.0 MiB           3           return jsonify({
+   144     63.9 MiB      0.0 MiB           1               "message": "Invalid CVE identifier format"
+   145     63.9 MiB      0.0 MiB           1           }), 400
+   146                                         
+   147     65.3 MiB     -0.9 MiB          10       score = data["cvss_score"]
+   148                                         
+   149                                             if (
+   150     65.3 MiB     -0.9 MiB          10           isinstance(score, bool)
+   151     65.3 MiB     -0.9 MiB          10           or not isinstance(score, (int, float))
+   152     65.3 MiB     -0.9 MiB          10           or not 0 <= score <= 10
+   153                                             ):
+   154     64.2 MiB      0.0 MiB           6           return jsonify({
+   155     64.2 MiB      0.0 MiB           2               "message": "CVSS score must be between 0 and 10"
+   156     64.2 MiB      0.0 MiB           2           }), 400
+   157                                         
+   158     65.3 MiB     -0.9 MiB           8       valid_severities = [
+   159                                                 "Low", "Medium", "High", "Critical"
+   160                                             ]
+   161                                         
+   162     65.3 MiB     -0.9 MiB           8       if data["severity_level"] not in valid_severities:
+   163     64.9 MiB      0.0 MiB           3           return jsonify({
+   164     64.9 MiB      0.0 MiB           1               "message": "Invalid severity level"
+   165     64.9 MiB      0.0 MiB           1           }), 400
+   166                                         
+   167     65.3 MiB     -0.9 MiB           7       asset_id = data["asset_id"]
+   168                                         
+   169     65.3 MiB     -0.9 MiB           7       if type(asset_id) is not int or asset_id <= 0:
+   170     64.9 MiB      0.0 MiB           3           return jsonify({
+   171     64.9 MiB      0.0 MiB           1               "message": "Invalid asset ID"
+   172     64.9 MiB      0.0 MiB           1           }), 400
+   173                                         
+   174     65.3 MiB     -0.9 MiB           6       try:
+   175     65.3 MiB     -1.7 MiB          12           asset_response = requests.get(
+   176     65.3 MiB     -0.9 MiB           6               f"{ASSETS_API}/{asset_id}",
+   177     65.3 MiB     -0.9 MiB           6               headers={
+   178     65.3 MiB     -1.7 MiB          12                   "Authorization": request.headers.get(
+   179     65.3 MiB     -0.9 MiB           6                       "Authorization", ""
+   180                                                         )
+   181                                                     },
+   182     65.3 MiB     -0.9 MiB           6               timeout=5
+   183                                                 )
+   184                                         
+   185     65.3 MiB      0.0 MiB           1       except requests.RequestException:
+   186     65.3 MiB      0.0 MiB           3           return jsonify({
+   187     65.3 MiB      0.0 MiB           1               "message": "Asset Management Service unavailable"
+   188     65.3 MiB      0.0 MiB           1           }), 503
+   189                                         
+   190     65.0 MiB     -0.9 MiB           5       if asset_response.status_code == 404:
+   191     65.0 MiB      0.0 MiB           3           return jsonify({
+   192     65.0 MiB      0.0 MiB           1               "message": "Affected asset not found"
+   193     65.0 MiB      0.0 MiB           1           }), 404
+   194                                         
+   195     64.6 MiB     -0.6 MiB           4       if asset_response.status_code != 200:
+   196     64.4 MiB     -0.2 MiB           3           return jsonify({
+   197     64.4 MiB      0.0 MiB           1               "message": "Unable to verify affected asset"
+   198     64.4 MiB      0.0 MiB           1           }), 502
+   199                                         
+   200     64.6 MiB    192.4 MiB           3       conn = get_db_connection()
+   201                                         
+   202     64.9 MiB      0.9 MiB           6       cursor = conn.execute("""
+   203                                                 INSERT INTO vulnerabilities (
+   204                                                     title,
+   205                                                     description,
+   206                                                     cve_id,
+   207                                                     cvss_score,
+   208                                                     severity_level,
+   209                                                     asset_id,
+   210                                                     discovery_source
+   211                                                 )
+   212                                                 VALUES (?, ?, ?, ?, ?, ?, ?)
+   213                                                 RETURNING *
+   214     64.6 MiB      0.0 MiB           3       """, (
+   215     64.6 MiB      0.0 MiB           3           data["title"].strip(),
+   216     64.6 MiB      0.0 MiB           3           data["description"].strip(),
+   217     64.6 MiB      0.0 MiB           3           data["cve_id"].upper(),
+   218     64.6 MiB      0.0 MiB           3           score,
+   219     64.6 MiB      0.0 MiB           3           data["severity_level"],
+   220     64.6 MiB      0.0 MiB           3           asset_id,
+   221     64.6 MiB      0.0 MiB           3           data["discovery_source"].strip()
+   222                                             ))
+   223                                         
+   224     64.9 MiB      0.0 MiB           3       vulnerability = cursor.fetchone()
+   225     64.9 MiB      0.0 MiB           3       conn.commit()
+   226                                         
+   227     64.9 MiB      0.0 MiB           3       conn.close()
+   228                                         
+   229     64.9 MiB      0.0 MiB           9       return jsonify({
+   230     64.9 MiB      0.0 MiB           3           "message": "Vulnerability created successfully",
+   231     64.9 MiB      0.0 MiB           3           "vulnerability": dict(vulnerability)
+   232     64.9 MiB      0.0 MiB           3       }), 201
+
+
+Filename: C:\Users\HP\Desktop\SecurityProject-Hanaa Ballout\Service7_vulnerabilities\app.py
+
+Line #    Mem usage    Increment  Occurrences   Line Contents
+=============================================================
+   235     65.1 MiB     65.1 MiB           1   @app.route("/Hanaa-Ballout/vulnerabilities", methods=["GET"])
+   236                                         @role_required([
+   237                                             "Security Administrator",
+   238                                             "Security Analyst",
+   239                                             "Auditor"
+   240                                         ])
+   241                                         def get_all_vulnerabilities():
+   242                                             """Retrieve all recorded vulnerabilities.
+   243                                             Accessible to Security Administrators, Security Analysts, and Auditors.
+   244                                             """
+   245     65.1 MiB     65.1 MiB           1       conn = get_db_connection()
+   246                                         
+   247     65.1 MiB      0.0 MiB           2       vulnerabilities = conn.execute("""
+   248                                                 SELECT * FROM vulnerabilities
+   249                                                 ORDER BY vulnerability_id
+   250     65.1 MiB      0.0 MiB           1       """).fetchall()
+   251                                         
+   252     65.1 MiB      0.0 MiB           1       conn.close()
+   253                                         
+   254     65.1 MiB      0.0 MiB           3       return jsonify({
+   255     65.1 MiB      0.0 MiB           1           "count": len(vulnerabilities),
+   256     65.1 MiB      0.0 MiB           3           "vulnerabilities": [
+   257     65.1 MiB      0.0 MiB           1               dict(vulnerability)
+   258     65.1 MiB      0.0 MiB           3               for vulnerability in vulnerabilities
+   259                                                 ]
+   260     65.1 MiB      0.0 MiB           1       }), 200
+
+
+Filename: C:\Users\HP\Desktop\SecurityProject-Hanaa Ballout\Service7_vulnerabilities\app.py
+
+Line #    Mem usage    Increment  Occurrences   Line Contents
+=============================================================
+   459     66.1 MiB    198.1 MiB           3   @app.route("/Hanaa-Ballout/vulnerabilities/search", methods=["GET"])
+   460                                         @role_required([
+   461                                             "Security Administrator",
+   462                                             "Security Analyst",
+   463                                             "Auditor"
+   464                                         ])
+   465                                         def search_vulnerabilities():
+   466                                             """srearchh vulnerabilities using validated CVE, severity, asset ID, or status filters.
+   467                                             Accessible to Security Administrators, Security Analysts, and Auditors.
+   468                                             """
+   469     66.1 MiB      0.0 MiB           3       allowed_filters = {
+   470                                                 "cve_id",
+   471                                                 "severity_level",
+   472                                                 "asset_id",
+   473                                                 "status"
+   474                                             }
+   475                                         
+   476     66.1 MiB      0.0 MiB           3       filters = request.args.to_dict()
+   477                                         
+   478     66.1 MiB      0.0 MiB           3       if not filters:
+   479     66.0 MiB      0.0 MiB           3           return jsonify({
+   480     66.0 MiB      0.0 MiB           1               "message": "At least one search parameter is required"
+   481     66.0 MiB      0.0 MiB           1           }), 400
+   482                                         
+   483     66.1 MiB      0.0 MiB           2       if not set(filters).issubset(allowed_filters):
+   484     66.1 MiB      0.0 MiB           3           return jsonify({
+   485     66.1 MiB      0.0 MiB           1               "message": "Invalid search parameter"
+   486     66.1 MiB      0.0 MiB           1           }), 400
+   487                                         
+   488     66.0 MiB      0.0 MiB           1       valid_severities = [
+   489                                                 "Low", "Medium", "High", "Critical"
+   490                                             ]
+   491                                         
+   492     66.0 MiB      0.0 MiB           1       valid_statuses = [
+   493                                                 "Open",
+   494                                                 "Under Investigation",
+   495                                                 "In Progress",
+   496                                                 "Resolved",
+   497                                                 "Closed"
+   498                                             ]
+   499                                         
+   500     66.0 MiB      0.0 MiB           1       if "severity_level" in filters:
+   501     66.0 MiB      0.0 MiB           1           if filters["severity_level"] not in valid_severities:
+   502                                                     return jsonify({
+   503                                                         "message": "Invalid severity level"
+   504                                                     }), 400
+   505                                         
+   506     66.0 MiB      0.0 MiB           1       if "status" in filters:
+   507                                                 if filters["status"] not in valid_statuses:
+   508                                                     return jsonify({
+   509                                                         "message": "Invalid vulnerability status"
+   510                                                     }), 400
+   511                                         
+   512     66.0 MiB      0.0 MiB           1       if "asset_id" in filters:
+   513                                                 if not filters["asset_id"].isdigit() or int(filters["asset_id"]) <= 0:
+   514                                                     return jsonify({
+   515                                                         "message": "Invalid asset ID"
+   516                                                     }), 400
+   517                                         
+   518     66.0 MiB      0.0 MiB           1       if "cve_id" in filters:
+   519                                                 if not re.fullmatch(
+   520                                                     r"CVE-\d{4}-\d{4,}",
+   521                                                     filters["cve_id"],
+   522                                                     re.IGNORECASE
+   523                                                 ):
+   524                                                     return jsonify({
+   525                                                         "message": "Invalid CVE identifier"
+   526                                                     }), 400
+   527                                         
+   528     66.0 MiB      0.0 MiB           1       query = "SELECT * FROM vulnerabilities WHERE 1=1"
+   529     66.0 MiB      0.0 MiB           1       parameters = []
+   530                                         
+   531     66.0 MiB      0.0 MiB           2       for field, value in filters.items():
+   532     66.0 MiB      0.0 MiB           1           query += f" AND {field} = ?"
+   533                                         
+   534     66.0 MiB      0.0 MiB           1           if field == "asset_id":
+   535                                                     parameters.append(int(value))
+   536     66.0 MiB      0.0 MiB           1           elif field == "cve_id":
+   537                                                     parameters.append(value.upper())
+   538                                                 else:
+   539     66.0 MiB      0.0 MiB           1               parameters.append(value)
+   540                                         
+   541     66.0 MiB      0.0 MiB           1       query += " ORDER BY vulnerability_id"
+   542                                         
+   543     66.0 MiB     66.0 MiB           1       conn = get_db_connection()
+   544                                         
+   545     66.0 MiB      0.0 MiB           3       vulnerabilities = conn.execute(
+   546     66.0 MiB      0.0 MiB           1           query, parameters
+   547     66.0 MiB      0.0 MiB           1       ).fetchall()
+   548                                         
+   549     66.0 MiB      0.0 MiB           1       conn.close()
+   550                                         
+   551     66.0 MiB      0.0 MiB           3       return jsonify({
+   552     66.0 MiB      0.0 MiB           1           "count": len(vulnerabilities),
+   553     66.0 MiB      0.0 MiB           3           "vulnerabilities": [
+   554     66.0 MiB      0.0 MiB           1               dict(vulnerability)
+   555     66.0 MiB      0.0 MiB           3               for vulnerability in vulnerabilities
+   556                                                 ]
+   557     66.0 MiB      0.0 MiB           1       }), 200
+
+
+Filename: C:\Users\HP\Desktop\SecurityProject-Hanaa Ballout\Service7_vulnerabilities\database.py
+
+Line #    Mem usage    Increment  Occurrences   Line Contents
+=============================================================
+    10     66.8 MiB   1112.0 MiB          17   def get_db_connection():
+    11                                             """
+    12                                             create a connection to the SQLite vulnerabilities database.
+    13                                             enable foreign key constraints and dictionary-like row access.
+    14                                             """
+    15     66.8 MiB      0.0 MiB          17       conn = sqlite3.connect(DATABASE)
+    16     66.8 MiB      0.0 MiB          17       conn.row_factory = sqlite3.Row
+    17     66.8 MiB      0.0 MiB          17       conn.execute("PRAGMA foreign_keys = ON")
+    18     66.8 MiB      0.0 MiB          17       return conn
+
+
+Filename: C:\Users\HP\Desktop\SecurityProject-Hanaa Ballout\Service7_vulnerabilities\app.py
+
+Line #    Mem usage    Increment  Occurrences   Line Contents
+=============================================================
+    42     66.8 MiB   1822.3 MiB          31   def get_users_connection():
+    43                                             """Connect to the Service 1 users database for authentication and role checks.
+    44                                             """
+    45     66.8 MiB     -1.2 MiB          31       conn = sqlite3.connect(USERS_DB)
+    46     66.8 MiB     -2.6 MiB          31       conn.row_factory = sqlite3.Row
+    47     66.8 MiB     -2.6 MiB          31       return conn
+
+

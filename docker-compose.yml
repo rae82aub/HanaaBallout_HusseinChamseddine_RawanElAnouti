@@ -1,0 +1,67 @@
+services:
+  users:
+    build:
+      context: .
+      dockerfile: service1_users/Dockerfile
+    image: users-service:2.0
+    container_name: users-container
+    ports:
+      - "127.0.0.1:5000:5000"
+    env_file:
+      - .env
+    environment:
+      LOGIN_RATE_LIMIT: "5 per minute"
+    volumes:
+      - users-data:/data
+    networks:
+      - security-network
+
+  assets:
+    build:
+      context: .
+      dockerfile: service2_assets/Dockerfile
+    image: assets-service:2.0
+    container_name: assets-container
+    ports:
+      - "127.0.0.1:5001:5001"
+    env_file:
+      - .env
+    volumes:
+      - assets-data:/data
+      - users-data:/users-data:ro
+    networks:
+      - security-network
+    depends_on:
+      - users
+
+  vulnerabilities:
+    build:
+      context: .
+      dockerfile: Service7_vulnerabilities/Dockerfile
+    image: vulnerabilities-service:2.0
+    container_name: vulnerabilities-container
+    ports:
+      - "127.0.0.1:5002:5002"
+    env_file:
+      - .env
+    environment:
+      ASSETS_API: http://assets:5001/Hanaa-Ballout/assets
+    volumes:
+      - vulnerabilities-data:/data
+      - users-data:/users-data:ro
+    networks:
+      - security-network
+    depends_on:
+      - users
+      - assets
+networks:
+  security-network:
+    external: true
+
+volumes:
+  users-data:
+    external: true
+  assets-data:
+    external: true
+  vulnerabilities-data:
+    external: true

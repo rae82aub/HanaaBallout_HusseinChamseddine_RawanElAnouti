@@ -1,7 +1,10 @@
 import sqlite3
 import os
 
-DATABASE = os.path.join(os.path.dirname(__file__), "database.db")
+DATABASE = os.getenv(
+    "VULNERABILITIES_DB_PATH",
+    os.path.join(os.path.dirname(__file__), "database.db")
+)
 
 
 def get_db_connection():
@@ -49,6 +52,17 @@ def init_db():
             creation_date TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             resolution_date TEXT
         )
+    """)
+    
+     # Sprint II - Database indexing enhancement
+    conn.execute("""
+        CREATE INDEX IF NOT EXISTS idx_vulnerabilities_asset_id
+        ON vulnerabilities(asset_id)
+    """)
+
+    conn.execute("""
+        CREATE INDEX IF NOT EXISTS idx_vulnerabilities_cve_id
+        ON vulnerabilities(cve_id)
     """)
 
     conn.commit()

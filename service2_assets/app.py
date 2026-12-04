@@ -12,10 +12,62 @@ app = Flask(__name__)
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 app.config["JWT_SECRET_KEY"] = os.environ.get("JWT_SECRET_KEY")
 jwt = JWTManager(app)
+# Sprint 2 HTTP error handling
 
+@jwt.unauthorized_loader
+def missing_token(reason):
+    return jsonify({
+        "message": "Authentication required"
+    }), 401
+
+
+@jwt.invalid_token_loader
+def invalid_token(reason):
+    return jsonify({
+        "message": "Invalid authentication token"
+    }), 401
+
+
+@jwt.expired_token_loader
+def expired_token(jwt_header, jwt_payload):
+    return jsonify({
+        "message": "Authentication token has expired"
+    }), 401
+
+
+@app.errorhandler(sqlite3.OperationalError)
+def database_error(error):
+    app.logger.error("Database operation failed", exc_info=True)
+
+    error_code = getattr(error, "sqlite_errorcode", 0) & 0xFF
+
+    if error_code in (
+        sqlite3.SQLITE_BUSY,
+        sqlite3.SQLITE_LOCKED,
+        sqlite3.SQLITE_CANTOPEN
+    ):
+        return jsonify({
+            "message": "Database temporarily unavailable"
+        }), 503
+
+    return jsonify({
+        "message": "Internal server error"
+    }), 500
+
+
+@app.errorhandler(500)
+def internal_server_error(error):
+    return jsonify({
+        "message": "Internal server error"
+    }), 500
 init_db()
 
-USERS_DB = Path(__file__).resolve().parent.parent / "service1_users" / "database.db"
+USERS_DB = Path(
+    os.getenv(
+        "USERS_DB_PATH",
+        str(Path(__file__).resolve().parent.parent / "service1_users" / "database.db")
+    )
+)
 
 
 def get_users_connection():
@@ -24,6 +76,53 @@ def get_users_connection():
     conn.row_factory = sqlite3.Row
     return conn
 
+# Sprint II - Health and readiness enhancement
+
+@app.route("/health", methods=["GET"])
+def health():
+    return jsonify({
+        "service": "Assets",
+        "status": "healthy"
+    }), 200
+
+
+@app.route("/ready", methods=["GET"])
+def readiness():
+    checks = {
+        "assets_database": "unavailable",
+        "users_database": "unavailable"
+    }
+
+    try:
+        conn = get_db_connection()
+        try:
+            conn.execute("SELECT 1 FROM assets LIMIT 1")
+            checks["assets_database"] = "available"
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        app.logger.warning("Assets database readiness check failed")
+
+    try:
+        conn = get_users_connection()
+        try:
+            conn.execute("SELECT 1 FROM users LIMIT 1")
+            checks["users_database"] = "available"
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        app.logger.warning("Users database readiness check failed")
+
+    ready = all(
+        status == "available"
+        for status in checks.values()
+    )
+
+    return jsonify({
+        "service": "Assets",
+        "status": "ready" if ready else "not ready",
+        "checks": checks
+    }), 200 if ready else 503
 
 @app.route("/", methods=["GET"])
 def home():
@@ -158,12 +257,14 @@ def add_asset():
             "message": "owner_id must be a positive integer"
         }), 400
 
-    owner = users_conn.execute("""
-        SELECT user_id
-        FROM users
-        WHERE user_id = ?
-    """, (owner_id,)).fetchone()
-
+    if owner_id == current_user["user_id"]:
+        owner = current_user
+    else:
+        owner = users_conn.execute("""
+            SELECT user_id
+            FROM users
+            WHERE user_id = ?
+        """, (owner_id,)).fetchone()
     users_conn.close()
 
     if not owner:
@@ -600,4 +701,4 @@ def search_assets():
     }), 200
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5001)
+    app.run(host="0.0.0.0", port=5001, debug=False)

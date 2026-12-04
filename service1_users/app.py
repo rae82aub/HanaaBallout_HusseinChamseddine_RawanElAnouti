@@ -13,13 +13,76 @@ import sqlite3
 import os
 from dotenv import load_dotenv
 from pathlib import Path
-
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 app = Flask(__name__)
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 app.config["JWT_SECRET_KEY"] = os.environ.get("JWT_SECRET_KEY")
 jwt = JWTManager(app)
+
+# Sprint2 - Rate limiting enhancement
+limiter = Limiter(
+    key_func=get_remote_address,
+    app=app,
+    storage_uri="memory://",
+    headers_enabled=True
+)
+# Sprint 2 - HTTP error handling
+
+@jwt.unauthorized_loader
+def missing_token(reason):
+    return jsonify({
+        "message": "Authentication required"
+    }), 401
+
+
+@jwt.invalid_token_loader
+def invalid_token(reason):
+    return jsonify({
+        "message": "Invalid authentication token"
+    }), 401
+
+
+@jwt.expired_token_loader
+def expired_token(jwt_header, jwt_payload):
+    return jsonify({
+        "message": "Authentication token has expired"
+    }), 401
+
+
+@app.errorhandler(sqlite3.OperationalError)
+def database_error(error):
+    app.logger.error("Database operation failed", exc_info=True)
+
+    error_code = getattr(error, "sqlite_errorcode", 0) & 0xFF
+
+    if error_code in (
+        sqlite3.SQLITE_BUSY,
+        sqlite3.SQLITE_LOCKED,
+        sqlite3.SQLITE_CANTOPEN
+    ):
+        return jsonify({
+            "message": "Database temporarily unavailable"
+        }), 503
+
+    return jsonify({
+        "message": "Internal server error"
+    }), 500
+
+
+@app.errorhandler(500)
+def internal_server_error(error):
+    return jsonify({
+        "message": "Internal server error"
+    }), 500
+
+@app.errorhandler(429)
+def rate_limit_exceeded(error):
+    return jsonify({
+        "message": "Too many login attempts. Please try again later."
+    }), 429
 
 create_tables()
 
@@ -102,6 +165,24 @@ def register_user():
         return jsonify({
             "message": "Password must contain at least 8 characters"
         }), 400
+    connection = get_connection()
+
+    try:
+        existing_user = connection.execute(
+            """
+            SELECT 1 FROM users
+            WHERE username = ? OR email = ?
+            LIMIT 1
+            """,
+            (username, email)
+        ).fetchone()
+    finally:
+        connection.close()
+
+    if existing_user:
+        return jsonify({
+            "message": "Username or email already exists"
+        }), 409
 
     password_hash = generate_password_hash(data["password"])
 
@@ -138,6 +219,7 @@ def register_user():
         connection.close()
 
 @app.route("/Hanaa-Ballout/users/login", methods=["POST"])
+@limiter.limit(lambda: os.getenv("LOGIN_RATE_LIMIT", "5 per minute"))
 def login_user():
     """authenticate a user by username or email and password.
     Only active accounts can log in; successful login updates the
@@ -422,5 +504,5 @@ def get_user_by_username(username):
 
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5000)
+    app.run(host="0.0.0.0", port=5000, debug=False)
 

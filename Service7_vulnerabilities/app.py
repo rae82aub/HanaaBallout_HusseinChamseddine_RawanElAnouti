@@ -24,11 +24,67 @@ if not app.config["JWT_SECRET_KEY"]:
     raise RuntimeError("JWT_SECRET_KEY is missing from .env")
 
 jwt = JWTManager(app)
+# Sprint II - HTTP error handling
+
+@jwt.unauthorized_loader
+def missing_token(reason):
+    return jsonify({
+        "message": "Authentication required"
+    }), 401
+
+
+@jwt.invalid_token_loader
+def invalid_token(reason):
+    return jsonify({
+        "message": "Invalid authentication token"
+    }), 401
+
+
+@jwt.expired_token_loader
+def expired_token(jwt_header, jwt_payload):
+    return jsonify({
+        "message": "Authentication token has expired"
+    }), 401
+
+
+@app.errorhandler(sqlite3.OperationalError)
+def database_error(error):
+    app.logger.error("Database operation failed", exc_info=True)
+
+    error_code = getattr(error, "sqlite_errorcode", 0) & 0xFF
+
+    if error_code in (
+        sqlite3.SQLITE_BUSY,
+        sqlite3.SQLITE_LOCKED,
+        sqlite3.SQLITE_CANTOPEN
+    ):
+        return jsonify({
+            "message": "Database temporarily unavailable"
+        }), 503
+
+    return jsonify({
+        "message": "Internal server error"
+    }), 500
+
+
+@app.errorhandler(500)
+def internal_server_error(error):
+    return jsonify({
+        "message": "Internal server error"
+    }), 500
 
 init_db()
 
-USERS_DB = PROJECT_DIR / "service1_users" / "database.db"
-ASSETS_API = "http://127.0.0.1:5001/Hanaa-Ballout/assets"
+USERS_DB = Path(
+    os.getenv(
+        "USERS_DB_PATH",
+        str(PROJECT_DIR / "service1_users" / "database.db")
+    )
+)
+ASSETS_API = os.getenv(
+    "ASSETS_API",
+    "http://127.0.0.1:5001/Hanaa-Ballout/assets"
+)
 
 
 def get_users_connection():
@@ -202,6 +258,7 @@ def add_vulnerability():
             discovery_source
         )
         VALUES (?, ?, ?, ?, ?, ?, ?)
+        RETURNING *
     """, (
         data["title"].strip(),
         data["description"].strip(),
@@ -212,14 +269,8 @@ def add_vulnerability():
         data["discovery_source"].strip()
     ))
 
+    vulnerability = cursor.fetchone()
     conn.commit()
-
-    vulnerability_id = cursor.lastrowid
-
-    vulnerability = conn.execute("""
-        SELECT * FROM vulnerabilities
-        WHERE vulnerability_id = ?
-    """, (vulnerability_id,)).fetchone()
 
     conn.close()
 
@@ -587,5 +638,5 @@ def delete_vulnerability(vulnerability_id):
     }), 200
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5002)
+    app.run(host="0.0.0.0", port=5002, debug=False)
 

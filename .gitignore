@@ -1,11 +1,16 @@
+# Python environments and caches
 .venv/
 __pycache__/
 *.pyc
-.env
-*.db
 .DS_Store
 
-# Sprint 2 generated build files
+# Credentials and local databases
+.env
+.env.*
+!.env.example
+*.db
+
+# Build artifacts
 **/target/
 **/dist/
 **/build/
@@ -13,7 +18,11 @@ __pycache__/
 **/.pybuilder/
 **/.pytest_cache/
 
-# Pytest coverage data
+# Coverage
 .coverage
 .coverage.*
 htmlcov/
+
+# Generated profiling outputs
+baseline_profiling.txt
+after_profiling.txt
