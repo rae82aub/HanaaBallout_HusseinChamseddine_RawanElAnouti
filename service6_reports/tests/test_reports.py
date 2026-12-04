@@ -42,10 +42,10 @@ def test_reports_return_expected_totals(service, auth, monkeypatch):
         "incidents": [{"status": "Open", "severity": "High"}, {"status": "Closed"}],
         "vulnerabilities": [{"status": "Open", "severity_level": "Critical"}],
         "threats": [{"threat_id": 1, "severity": "Critical", "threat_type": "Domain"}],
-        "logs": [{"action": "Login succeeded"}, {"action": "Failed login"}, {"action": "Update"}],
     }
     for key, rows in datasets.items():
         monkeypatch.setattr(service, f"collect_{key}", lambda rows=rows: rows)
+    monkeypatch.setattr(service, "collect_log_actions", lambda: ["Login succeeded", "Failed login", "Update"])
     client = service.app.test_client()
     auditor = auth(service.app, 4)
     summary = client.get(f"{URL}/summary", headers=auditor)

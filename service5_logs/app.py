@@ -18,6 +18,8 @@ from service_errors import register_error_handlers
 load_dotenv(PROJECT_DIR / ".env")
 
 app = Flask(__name__)
+# SQLite rows already provide a consistent field order. Avoid re-sorting each row.
+app.json.sort_keys = False
 app.config["JWT_SECRET_KEY"] = os.environ.get("JWT_SECRET_KEY")
 
 if not app.config["JWT_SECRET_KEY"]:

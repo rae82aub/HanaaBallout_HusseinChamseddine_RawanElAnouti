@@ -3,6 +3,7 @@ import re
 import sqlite3
 import ipaddress
 import sys
+from contextlib import closing
 from pathlib import Path
 
 from flask import Flask, g, request, jsonify
@@ -181,16 +182,16 @@ def get_all_threats():
     """Retrieve all threat intelligence records.
     Accessible to Security Administrators, Security Analysts, and Auditors.
     """
-    conn = get_db_connection()
-    threats = conn.execute(
-        "SELECT * FROM threats ORDER BY threat_id"
-    ).fetchall()
-    conn.close()
+    with closing(get_db_connection()) as conn:
+        conn.row_factory = None
+        cursor = conn.execute("SELECT * FROM threats ORDER BY threat_id")
+        columns = [column[0] for column in cursor.description]
+        threats = [dict(zip(columns, row)) for row in cursor]
 
     return jsonify({
         "message": "Threats retrieved successfully",
         "count": len(threats),
-        "threats": [dict(threat) for threat in threats]
+        "threats": threats
     }), 200
 
 

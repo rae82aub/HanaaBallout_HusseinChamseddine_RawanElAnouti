@@ -15,6 +15,7 @@ sys.path.append(str(PROJECT_DIR))
 from common import (
     ASSETS_DB,
     INCIDENTS_DB,
+    LOGS_DB,
     PREFIX,
     THREATS_DB,
     VULNERABILITIES_DB,
@@ -127,9 +128,13 @@ def collect_threats():
     return read_table(THREATS_DB, "SELECT * FROM threats ORDER BY threat_id")
 
 
-def collect_logs():
-    logs_db = PROJECT_DIR / "service5_logs" / "database.db"
-    return read_table(logs_db, "SELECT * FROM logs ORDER BY log_id")
+def collect_log_actions():
+    """Stream only the action field in insertion order for the activity report."""
+    if not LOGS_DB.is_file():
+        raise DependencyUnavailable("Audit log database is missing")
+    with closing(connect_sqlite(LOGS_DB)) as connection:
+        for row in connection.execute("SELECT action FROM logs ORDER BY log_id"):
+            yield row[0]
 
 
 def report_limit():
@@ -277,30 +282,28 @@ def activity_report():
     limit = report_limit()
     if limit is None:
         return jsonify(message="limit must be an integer from 1 to 100"), 400
-    logs = collect_logs()
-    actions = [str(log.get("action", "")) for log in logs]
-    action_counts = Counter(actions)
+    action_counts = Counter()
+    total = login_attempts = failed_logins = 0
+    for action in collect_log_actions():
+        action_counts[action] += 1
+        total += 1
+        normalized = action.lower()
+        if "login" in normalized:
+            login_attempts += 1
+            if "fail" in normalized:
+                failed_logins += 1
+
     most_performed = [
         {"action": action, "count": count}
         for action, count in action_counts.most_common(limit)
     ]
 
-    login_attempts = [
-        log for log in logs
-        if "login" in str(log.get("action", "")).lower()
-    ]
-    failed_logins = [
-        log for log in logs
-        if "fail" in str(log.get("action", "")).lower()
-        and "login" in str(log.get("action", "")).lower()
-    ]
-
     return jsonify({
         "message": "Activity report generated successfully",
         "report": {
-            "total_user_activities": len(logs),
-            "login_attempts": len(login_attempts),
-            "failed_login_attempts": len(failed_logins),
+            "total_user_activities": total,
+            "login_attempts": login_attempts,
+            "failed_login_attempts": failed_logins,
             "most_performed_actions": most_performed
         }
     }), 200
